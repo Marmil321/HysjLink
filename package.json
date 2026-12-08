@@ -7,10 +7,16 @@
     "lint": "eslint . --max-warnings 0",
     "lint:fix": "eslint . --fix",
     "format": "prettier . --write",
-    "format:check": "prettier . --check"
+    "format:check": "prettier . --check",
+    "db": "dbmate --migrations-dir server/db/migrations --schema-file server/db/schema.sql",
+    "db:create": "npm run db -- create",
+    "db:migrate": "npm run db -- up",
+    "db:rollback": "npm run db -- rollback",
+    "db:status": "npm run db -- status"
   },
   "devDependencies": {
     "@eslint/js": "^9.39.5",
+    "dbmate": "^2.38.2",
     "eslint": "^9.39.5",
     "eslint-config-prettier": "^10.1.9",
     "eslint-plugin-check-file": "^3.3.2",
