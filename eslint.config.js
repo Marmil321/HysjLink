@@ -1,5 +1,6 @@
 import js from '@eslint/js';
 import checkFile from 'eslint-plugin-check-file';
+import prettierConfig from 'eslint-config-prettier/flat';
 import jsxA11y from 'eslint-plugin-jsx-a11y';
 import reactHooks from 'eslint-plugin-react-hooks';
 import reactRefresh from 'eslint-plugin-react-refresh';
@@ -82,4 +83,6 @@ export default defineConfig([
     files: ['server/**/*.ts', 'shared/**/*.ts', '*.{js,ts}'],
     languageOptions: { globals: globals.node },
   },
+
+  prettierConfig,
 ]);
