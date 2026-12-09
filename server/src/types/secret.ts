@@ -1,4 +1,5 @@
 import type { RequestHandler } from 'express';
+import type { CreateSecretRequestDto } from '../../../shared/src/secretDto.js';
 
 export interface Secret {
   id: string;
@@ -26,13 +27,6 @@ export interface SecretRepository {
   deleteSecret(id: string): Promise<void>;
 }
 
-export interface CreateSecretInput {
-  content: string;
-  maxViews: number;
-  expiresInMinutes: number;
-  allowedIp: string | null;
-}
-
 export type CreatedSecret = Pick<Secret, 'id' | 'maxViews' | 'expiresAt'>;
 
 export type ViewSecretResult =
@@ -41,7 +35,7 @@ export type ViewSecretResult =
   | { status: 'forbidden' };
 
 export interface SecretService {
-  createSecret(input: CreateSecretInput): Promise<CreatedSecret>;
+  createSecret(input: CreateSecretRequestDto): Promise<CreatedSecret>;
   viewSecret(id: string, requesterIp: string): Promise<ViewSecretResult>;
 }
 

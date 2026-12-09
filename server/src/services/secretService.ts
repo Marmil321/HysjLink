@@ -1,7 +1,7 @@
 import { BlockList, isIP } from 'node:net';
+import type { CreateSecretRequestDto } from '../../../shared/src/secretDto.js';
 import type { EncryptionService } from '../types/encryption.js';
 import type {
-  CreateSecretInput,
   CreatedSecret,
   SecretRepository,
   SecretService,
@@ -35,7 +35,7 @@ export function createSecretService({
   encryptionService,
 }: SecretServiceDependencies): SecretService {
   return {
-    async createSecret(input: CreateSecretInput): Promise<CreatedSecret> {
+    async createSecret(input: CreateSecretRequestDto): Promise<CreatedSecret> {
       const { content, maxViews, expiresInMinutes, allowedIp } = input;
       const expiresAt = new Date(Date.now() + expiresInMinutes * MILLISECONDS_PER_MINUTE);
       const { id } = await secretRepository.createSecret({
