@@ -1,8 +1,13 @@
 import { Router } from 'express';
+import type { RequestHandler } from 'express';
 import type { SecretController } from '../types/secret.js';
 
-export function createSecretRoutes(secretController: SecretController): Router {
+export function createSecretRoutes(
+  secretController: SecretController,
+  rateLimitMiddleware: RequestHandler,
+): Router {
   const router = Router();
+  router.use(rateLimitMiddleware);
   router.post('/', secretController.createSecret);
   router.get('/:id', secretController.viewSecret);
   return router;
