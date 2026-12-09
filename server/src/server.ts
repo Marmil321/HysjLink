@@ -2,6 +2,7 @@ import { createApp } from './app.js';
 import { loadServerConfig } from './config/serverConfig.js';
 import { createSecretController } from './controllers/secretController.js';
 import { createPool } from './db/pool.js';
+import { startExpiredSecretCleanupJob } from './jobs/expiredSecretCleanupJob.js';
 import { createRateLimitMiddleware } from './middleware/rateLimitMiddleware.js';
 import { createSecretRepository } from './repositories/secretRepository.js';
 import { createSecretRoutes } from './routes/secretRoutes.js';
@@ -26,3 +27,5 @@ createApp(secretRoutes).listen(port, (error) => {
   }
   process.stdout.write(`HYSJlink API listening on http://localhost:${port}\n`);
 });
+
+startExpiredSecretCleanupJob(secretService);

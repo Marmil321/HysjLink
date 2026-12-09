@@ -46,6 +46,7 @@ function createFakeSecretRepository() {
     findSecretById: vi.fn<SecretRepository['findSecretById']>(),
     consumeView: vi.fn<SecretRepository['consumeView']>(),
     deleteSecret: vi.fn<SecretRepository['deleteSecret']>(),
+    deleteExpiredSecrets: vi.fn<SecretRepository['deleteExpiredSecrets']>(),
   } satisfies SecretRepository;
 }
 
@@ -173,6 +174,16 @@ describe('secretService', () => {
 
       expect(result).toEqual({ status: 'viewed', content: PLAINTEXT, remainingViews: 0 });
       expect(secretRepository.deleteSecret).toHaveBeenCalledWith(SECRET_ID);
+    });
+  });
+
+  describe('deleteExpiredSecrets', () => {
+    it('returns how many expired secrets were deleted', async () => {
+      secretRepository.deleteExpiredSecrets.mockResolvedValue(2);
+
+      const deletedCount = await secretService.deleteExpiredSecrets();
+
+      expect(deletedCount).toBe(2);
     });
   });
 });

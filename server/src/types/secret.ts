@@ -25,6 +25,7 @@ export interface SecretRepository {
   findSecretById(id: string): Promise<Secret | null>;
   consumeView(id: string): Promise<SecretWithPayload | null>;
   deleteSecret(id: string): Promise<void>;
+  deleteExpiredSecrets(): Promise<number>;
 }
 
 export type CreatedSecret = Pick<Secret, 'id' | 'maxViews' | 'expiresAt'>;
@@ -37,6 +38,7 @@ export type ViewSecretResult =
 export interface SecretService {
   createSecret(input: CreateSecretRequestDto): Promise<CreatedSecret>;
   viewSecret(id: string, requesterIp: string): Promise<ViewSecretResult>;
+  deleteExpiredSecrets(): Promise<number>;
 }
 
 export interface SecretController {

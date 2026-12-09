@@ -61,5 +61,10 @@ export function createSecretRepository(db: DatabaseClient): SecretRepository {
     async deleteSecret(id: string) {
       await db.query('DELETE FROM secrets WHERE id = $1', [id]);
     },
+
+    async deleteExpiredSecrets() {
+      const { rowCount } = await db.query('DELETE FROM secrets WHERE expires_at <= now()');
+      return rowCount ?? 0;
+    },
   };
 }

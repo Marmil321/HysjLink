@@ -68,5 +68,9 @@ export function createSecretService({
       }
       return { status: 'viewed', content, remainingViews };
     },
+
+    deleteExpiredSecrets(): Promise<number> {
+      return secretRepository.deleteExpiredSecrets();
+    },
   };
 }
