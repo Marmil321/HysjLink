@@ -9,6 +9,8 @@
     "format": "prettier . --write",
     "format:check": "prettier . --check",
     "test": "vitest run",
+    "build": "tsc -p server/tsconfig.json",
+    "start": "node --env-file=.env server/dist/server/src/server.js",
     "db": "dbmate --migrations-dir server/db/migrations --schema-file server/db/schema.sql",
     "db:create": "npm run db -- create",
     "db:migrate": "npm run db -- up",

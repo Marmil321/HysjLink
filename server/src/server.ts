@@ -1,0 +1,28 @@
+import { createApp } from './app.js';
+import { loadServerConfig } from './config/serverConfig.js';
+import { createSecretController } from './controllers/secretController.js';
+import { createPool } from './db/pool.js';
+import { createRateLimitMiddleware } from './middleware/rateLimitMiddleware.js';
+import { createSecretRepository } from './repositories/secretRepository.js';
+import { createSecretRoutes } from './routes/secretRoutes.js';
+import { createEncryptionService } from './services/encryptionService.js';
+import { createSecretService } from './services/secretService.js';
+
+const { databaseUrl, encryptionKey, port } = loadServerConfig(process.env);
+
+const secretService = createSecretService({
+  secretRepository: createSecretRepository(createPool(databaseUrl)),
+  encryptionService: createEncryptionService(encryptionKey),
+});
+
+const secretRoutes = createSecretRoutes(
+  createSecretController(secretService),
+  createRateLimitMiddleware(),
+);
+
+createApp(secretRoutes).listen(port, (error) => {
+  if (error) {
+    throw error;
+  }
+  process.stdout.write(`HYSJlink API listening on http://localhost:${port}\n`);
+});
