@@ -16,3 +16,17 @@ export interface EncryptedPayload {
 export type SecretWithPayload = Secret & EncryptedPayload;
 
 export type NewSecret = Pick<Secret, 'maxViews' | 'expiresAt' | 'allowedIp'> & EncryptedPayload;
+
+export interface CreateSecretInput {
+  content: string;
+  maxViews: number;
+  expiresInMinutes: number;
+  allowedIp: string | null;
+}
+
+export type CreatedSecret = Pick<Secret, 'id' | 'maxViews' | 'expiresAt'>;
+
+export type ViewSecretResult =
+  | { status: 'viewed'; content: string; remainingViews: number }
+  | { status: 'unavailable' }
+  | { status: 'forbidden' };
