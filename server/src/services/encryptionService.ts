@@ -1,4 +1,5 @@
 import { createCipheriv, createDecipheriv, randomBytes } from 'node:crypto';
+import type { EncryptionService } from '../types/encryption.js';
 import type { EncryptedPayload } from '../types/secret.js';
 
 const CIPHER_ALGORITHM = 'aes-256-gcm';
@@ -6,9 +7,7 @@ const KEY_LENGTH_BYTES = 32;
 const IV_LENGTH_BYTES = 12;
 const AUTH_TAG_LENGTH_BYTES = 16;
 
-export type EncryptionService = ReturnType<typeof createEncryptionService>;
-
-export function createEncryptionService(key: Buffer) {
+export function createEncryptionService(key: Buffer): EncryptionService {
   if (key.length !== KEY_LENGTH_BYTES) {
     throw new Error(`Encryption key must be ${KEY_LENGTH_BYTES} bytes`);
   }

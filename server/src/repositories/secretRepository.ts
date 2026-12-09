@@ -1,5 +1,5 @@
 import type { DatabaseClient } from '../db/pool.js';
-import type { NewSecret, Secret, SecretWithPayload } from '../types/secret.js';
+import type { NewSecret, Secret, SecretRepository, SecretWithPayload } from '../types/secret.js';
 
 const SECRET_COLUMNS = `
   id,
@@ -14,9 +14,7 @@ const PAYLOAD_COLUMNS = `
   iv,
   auth_tag AS "authTag"`;
 
-export type SecretRepository = ReturnType<typeof createSecretRepository>;
-
-export function createSecretRepository(db: DatabaseClient) {
+export function createSecretRepository(db: DatabaseClient): SecretRepository {
   return {
     async createSecret(newSecret: NewSecret) {
       const { maxViews, expiresAt, allowedIp, encryptedPayload, iv, authTag } = newSecret;

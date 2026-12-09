@@ -17,6 +17,13 @@ export type SecretWithPayload = Secret & EncryptedPayload;
 
 export type NewSecret = Pick<Secret, 'maxViews' | 'expiresAt' | 'allowedIp'> & EncryptedPayload;
 
+export interface SecretRepository {
+  createSecret(newSecret: NewSecret): Promise<Secret>;
+  findSecretById(id: string): Promise<Secret | null>;
+  consumeView(id: string): Promise<SecretWithPayload | null>;
+  deleteSecret(id: string): Promise<void>;
+}
+
 export interface CreateSecretInput {
   content: string;
   maxViews: number;

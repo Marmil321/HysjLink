@@ -1,7 +1,11 @@
 import { BlockList, isIP } from 'node:net';
-import type { SecretRepository } from '../repositories/secretRepository.js';
-import type { CreateSecretInput, CreatedSecret, ViewSecretResult } from '../types/secret.js';
-import type { EncryptionService } from './encryptionService.js';
+import type { EncryptionService } from '../types/encryption.js';
+import type {
+  CreateSecretInput,
+  CreatedSecret,
+  SecretRepository,
+  ViewSecretResult,
+} from '../types/secret.js';
 
 const MILLISECONDS_PER_MINUTE = 60_000;
 const UNAVAILABLE_RESULT: ViewSecretResult = { status: 'unavailable' };
