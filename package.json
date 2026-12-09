@@ -8,6 +8,7 @@
     "lint:fix": "eslint . --fix",
     "format": "prettier . --write",
     "format:check": "prettier . --check",
+    "test": "vitest run",
     "db": "dbmate --migrations-dir server/db/migrations --schema-file server/db/schema.sql",
     "db:create": "npm run db -- create",
     "db:migrate": "npm run db -- up",
@@ -29,7 +30,8 @@
     "globals": "^17.15.0",
     "prettier": "3.10.2",
     "typescript": "^6.0.3",
-    "typescript-eslint": "^8.75.0"
+    "typescript-eslint": "^8.75.0",
+    "vitest": "^5.1.2"
   },
   "dependencies": {
     "express": "^5.3.0",
