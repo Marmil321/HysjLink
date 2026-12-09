@@ -1,3 +1,5 @@
+import type { RequestHandler } from 'express';
+
 export interface Secret {
   id: string;
   maxViews: number;
@@ -41,4 +43,9 @@ export type ViewSecretResult =
 export interface SecretService {
   createSecret(input: CreateSecretInput): Promise<CreatedSecret>;
   viewSecret(id: string, requesterIp: string): Promise<ViewSecretResult>;
+}
+
+export interface SecretController {
+  createSecret: RequestHandler;
+  viewSecret: RequestHandler<{ id: string }>;
 }
