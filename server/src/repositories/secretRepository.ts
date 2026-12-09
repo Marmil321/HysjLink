@@ -34,7 +34,7 @@ export function createSecretRepository(db: DatabaseClient): SecretRepository {
       return rows[0];
     },
 
-    async findSecretById(id: string): Promise<Secret | null> {
+    async findSecretById(id: string) {
       const { rows } = await db.query<Secret>(
         `SELECT ${SECRET_COLUMNS} FROM secrets WHERE id = $1`,
         [id],
@@ -42,7 +42,7 @@ export function createSecretRepository(db: DatabaseClient): SecretRepository {
       return rows[0] ?? null;
     },
 
-    async consumeView(id: string): Promise<SecretWithPayload | null> {
+    async consumeView(id: string) {
       const { rows } = await db.query<SecretWithPayload>(
         `WITH consumed_secret AS (
            UPDATE secrets
