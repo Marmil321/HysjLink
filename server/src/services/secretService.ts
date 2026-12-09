@@ -4,6 +4,7 @@ import type {
   CreateSecretInput,
   CreatedSecret,
   SecretRepository,
+  SecretService,
   ViewSecretResult,
 } from '../types/secret.js';
 
@@ -29,12 +30,10 @@ function isSameIpAddress(expectedIp: string, actualIp: string): boolean {
   return expectedAddress.check(actualIp, getIpFamily(actualIp));
 }
 
-export type SecretService = ReturnType<typeof createSecretService>;
-
 export function createSecretService({
   secretRepository,
   encryptionService,
-}: SecretServiceDependencies) {
+}: SecretServiceDependencies): SecretService {
   return {
     async createSecret(input: CreateSecretInput): Promise<CreatedSecret> {
       const { content, maxViews, expiresInMinutes, allowedIp } = input;

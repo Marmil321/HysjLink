@@ -37,3 +37,8 @@ export type ViewSecretResult =
   | { status: 'viewed'; content: string; remainingViews: number }
   | { status: 'unavailable' }
   | { status: 'forbidden' };
+
+export interface SecretService {
+  createSecret(input: CreateSecretInput): Promise<CreatedSecret>;
+  viewSecret(id: string, requesterIp: string): Promise<ViewSecretResult>;
+}
