@@ -3,6 +3,7 @@ import type { CreateSecretRequestDto } from '../../../shared/src/secretDto.js';
 import type { EncryptionService } from '../types/encryption.js';
 import type {
   CreatedSecret,
+  Secret,
   SecretRepository,
   SecretService,
   ViewSecretResult,
@@ -30,6 +31,10 @@ function isSameIpAddress(expectedIp: string, actualIp: string): boolean {
   return expectedAddress.check(actualIp, getIpFamily(actualIp));
 }
 
+function isExpired(secret: Secret): boolean {
+  return secret.expiresAt.getTime() <= Date.now();
+}
+
 export function createSecretService({
   secretRepository,
   encryptionService,
@@ -49,7 +54,7 @@ export function createSecretService({
 
     async viewSecret(id: string, requesterIp: string): Promise<ViewSecretResult> {
       const secret = await secretRepository.findSecretById(id);
-      if (!secret) {
+      if (!secret || isExpired(secret)) {
         return UNAVAILABLE_RESULT;
       }
       if (secret.allowedIp && !isSameIpAddress(secret.allowedIp, requesterIp)) {
