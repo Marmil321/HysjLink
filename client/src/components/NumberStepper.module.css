@@ -1,0 +1,55 @@
+.field {
+  composes: field from './InputField.module.css';
+}
+
+.label {
+  composes: label from './InputField.module.css';
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-md);
+}
+
+.stepper {
+  display: inline-flex;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  background: var(--color-background);
+}
+
+.stepButton,
+.input {
+  padding: var(--space-sm) var(--space-md);
+  border: 0;
+  background: transparent;
+  color: var(--color-text);
+  font: inherit;
+}
+
+.stepButton {
+  cursor: pointer;
+}
+
+.input {
+  width: 2.5rem;
+  border-inline: 1px solid var(--color-border);
+  text-align: center;
+  appearance: textfield;
+}
+
+.input::-webkit-inner-spin-button,
+.input::-webkit-outer-spin-button {
+  appearance: none;
+  margin: 0;
+}
+
+.stepButton:focus-visible,
+.input:focus-visible {
+  outline-offset: calc(-1 * var(--focus-ring-offset) - 3px);
+}
+
+.hint {
+  color: var(--color-text-muted);
+}
