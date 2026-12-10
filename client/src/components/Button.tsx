@@ -2,7 +2,7 @@ import type { ButtonHTMLAttributes } from 'react';
 import { joinClassNames } from '../utils/joinClassNames';
 import styles from './Button.module.css';
 
-type ButtonVariant = 'primary' | 'secondary' | 'danger' | 'dangerOutline';
+export type ButtonVariant = 'primary' | 'secondary' | 'danger' | 'dangerOutline';
 
 type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & {
   variant?: ButtonVariant;

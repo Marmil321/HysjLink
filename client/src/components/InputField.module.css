@@ -21,11 +21,6 @@
   border-color: var(--color-danger);
 }
 
-.error {
-  margin: 0;
-  color: var(--color-danger);
-}
-
 .hint {
   margin: 0;
   color: var(--color-text-muted);

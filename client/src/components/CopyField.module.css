@@ -1,0 +1,20 @@
+.copyField {
+  display: flex;
+  gap: var(--space-sm);
+}
+
+.value {
+  composes: input from './InputField.module.css';
+  flex: 1;
+  min-width: 0;
+  font-family: var(--font-mono);
+}
+
+.announcement {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}

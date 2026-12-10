@@ -1,5 +1,6 @@
 import { useId, type InputHTMLAttributes } from 'react';
 import { joinClassNames } from '../utils/joinClassNames';
+import { ErrorField } from './ErrorField';
 import styles from './InputField.module.css';
 
 type InputFieldProps = InputHTMLAttributes<HTMLInputElement> & {
@@ -28,11 +29,7 @@ export function InputField({ label, hint, error, id, className, ...props }: Inpu
         aria-describedby={describedBy}
         {...props}
       />
-      {error && (
-        <p id={errorId} className={styles.error}>
-          {error}
-        </p>
-      )}
+      {error && <ErrorField id={errorId}>{error}</ErrorField>}
       {hint && (
         <p id={hintId} className={styles.hint}>
           {hint}

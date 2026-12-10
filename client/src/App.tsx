@@ -1,5 +1,6 @@
 import { Button } from './components/Button';
 import { Card } from './components/Card';
+import { CopyField } from './components/CopyField';
 import { InputField } from './components/InputField';
 import { Toggle } from './components/Toggle';
 
@@ -29,6 +30,14 @@ export function App() {
       <Card heading="Settings">
         <p>Can be opened 3 times</p>
       </Card>
+
+      <CopyField
+        label="Secret link"
+        value="https://hysj.link/s/k7QpVb2x92#Zk4mR8vT"
+        copyText="Copy link"
+        buttonVariant="primary"
+      />
+      <CopyField label="Manage link" value="https://hysj.link/m/9xTq" />
     </>
   );
 }
