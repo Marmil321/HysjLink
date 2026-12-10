@@ -1,3 +1,4 @@
+import { useEffect, useRef } from 'react';
 import { generatePath } from 'react-router';
 import type { CreateSecretResponseDto } from '../../../../shared/src/secretDto';
 import { Button } from '../../components/Button';
@@ -22,12 +23,17 @@ function describeViews(maxViews: number): string {
 }
 
 export function SecretLinkCard({ secret, onReset }: SecretLinkCardProps) {
+  const headingRef = useRef<HTMLHeadingElement>(null);
   const secretPath = generatePath(ROUTE_PATHS.viewSecret, { id: secret.id });
   const secretUrl = new URL(secretPath, window.location.origin).href;
   const expiresAt = EXPIRY_FORMAT.format(new Date(secret.expiresAt));
 
+  useEffect(() => {
+    headingRef.current?.focus();
+  }, []);
+
   return (
-    <Card heading="Your link is ready">
+    <Card heading="Your link is ready" headingRef={headingRef}>
       <CopyField
         label="Secret link"
         value={secretUrl}
