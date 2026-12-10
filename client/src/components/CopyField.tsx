@@ -1,8 +1,7 @@
-import { useEffect, useRef, useState } from 'react';
+import { useRef } from 'react';
+import { useCopyToClipboard } from '../hooks/useCopyToClipboard';
 import { Button, type ButtonVariant } from './Button';
 import styles from './CopyField.module.css';
-
-const COPIED_RESET_MS = 2000;
 
 type CopyFieldProps = {
   label: string;
@@ -18,22 +17,7 @@ export function CopyField({
   buttonVariant = 'secondary',
 }: CopyFieldProps) {
   const inputRef = useRef<HTMLInputElement>(null);
-  const [isCopied, setIsCopied] = useState(false);
-
-  useEffect(() => {
-    if (!isCopied) {
-      return;
-    }
-    const timeoutId = setTimeout(() => setIsCopied(false), COPIED_RESET_MS);
-    return () => clearTimeout(timeoutId);
-  }, [isCopied]);
-
-  function handleCopy() {
-    navigator.clipboard.writeText(value).then(
-      () => setIsCopied(true),
-      () => inputRef.current?.select(),
-    );
-  }
+  const { isCopied, copy } = useCopyToClipboard(() => inputRef.current?.select());
 
   return (
     <div className={styles.copyField}>
@@ -45,7 +29,7 @@ export function CopyField({
         readOnly
         onFocus={(event) => event.target.select()}
       />
-      <Button variant={buttonVariant} onClick={handleCopy}>
+      <Button variant={buttonVariant} onClick={() => copy(value)}>
         {isCopied ? 'Copied' : copyText}
       </Button>
       <span className={styles.announcement} aria-live="polite">
