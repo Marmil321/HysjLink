@@ -4,17 +4,21 @@ import { Footer } from './Footer';
 import { Header } from './Header';
 import styles from './PageLayout.module.css';
 
+const APP_NAME = 'HysjLink';
+
 type PageLayoutProps = {
+  title: string;
   children: ReactNode;
   aside?: ReactNode;
   hasShareLink?: boolean;
 };
 
-export function PageLayout({ children, aside, hasShareLink }: PageLayoutProps) {
+export function PageLayout({ title, children, aside, hasShareLink }: PageLayoutProps) {
   const hasAside = Boolean(aside);
 
   return (
     <div className={styles.page}>
+      <title>{`${title} – ${APP_NAME}`}</title>
       <Header hasShareLink={hasShareLink} />
       <main className={joinClassNames(styles.main, hasAside && styles.withAside)}>
         <div className={styles.content}>{children}</div>

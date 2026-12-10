@@ -17,7 +17,7 @@ export function ShareSecretPage() {
   }
 
   return (
-    <PageLayout aside={<ShareSecretAside />}>
+    <PageLayout title="Share a secret" aside={<ShareSecretAside />}>
       <h1 ref={headingRef} tabIndex={-1} className={styles.heading}>
         Share a secret safely
       </h1>

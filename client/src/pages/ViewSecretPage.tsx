@@ -35,7 +35,7 @@ export function ViewSecretPage() {
   }
 
   return (
-    <PageLayout hasShareLink={false}>
+    <PageLayout title="Open a secret" hasShareLink={false}>
       <h1 ref={headingRef} tabIndex={-1} className={styles.heading}>
         {revealedSecret ? 'Here’s your secret' : 'Someone shared a secret with you'}
       </h1>
