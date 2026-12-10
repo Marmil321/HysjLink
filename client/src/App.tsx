@@ -1,6 +1,8 @@
 import { Button } from './components/Button';
 import { Card } from './components/Card';
 import { CopyField } from './components/CopyField';
+import { Footer } from './components/Footer';
+import { Header } from './components/Header';
 import { InputField } from './components/InputField';
 import { MonoText } from './components/MonoText';
 import { Notice } from './components/Notice';
@@ -9,6 +11,8 @@ import { Toggle } from './components/Toggle';
 export function App() {
   return (
     <>
+      <Header />
+
       <Button variant="primary">Create link</Button>
       <Button>Copy</Button>
       <Button variant="danger">Yes, delete it</Button>
@@ -46,6 +50,8 @@ export function App() {
       <p>
         Only works from <MonoText>203.0.113.42</MonoText>
       </p>
+
+      <Footer />
     </>
   );
 }

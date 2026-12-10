@@ -1,0 +1,30 @@
+.header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-md);
+  padding: var(--space-lg) var(--page-gutter);
+  border-bottom: 1px solid var(--color-border);
+}
+
+.logo {
+  display: flex;
+}
+
+.logoImage {
+  height: 2.75rem;
+}
+
+.nav {
+  display: flex;
+  gap: var(--space-xl);
+}
+
+.link {
+  color: var(--color-text);
+}
+
+.active {
+  font-weight: var(--font-weight-bold);
+  text-decoration: none;
+}

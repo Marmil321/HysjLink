@@ -23,6 +23,7 @@
   --space-lg: 1.5rem;
   --space-xl: 2rem;
   --space-2xl: 3rem;
+  --page-gutter: var(--space-2xl);
 
   --radius: 6px;
   --radius-pill: 999px;
