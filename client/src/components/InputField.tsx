@@ -1,4 +1,5 @@
-import { useId, type InputHTMLAttributes } from 'react';
+import type { InputHTMLAttributes } from 'react';
+import { useFieldIds } from '../hooks/useFieldIds';
 import { joinClassNames } from '../utils/joinClassNames';
 import { ErrorField } from './ErrorField';
 import styles from './InputField.module.css';
@@ -10,20 +11,15 @@ type InputFieldProps = InputHTMLAttributes<HTMLInputElement> & {
 };
 
 export function InputField({ label, hint, error, id, className, ...props }: InputFieldProps) {
-  const generatedId = useId();
-  const inputId = id ?? generatedId;
-  const hintId = `${inputId}-hint`;
-  const errorId = `${inputId}-error`;
-  const describedByIds = [error && errorId, hint && hintId].filter(Boolean);
-  const describedBy = describedByIds.length > 0 ? describedByIds.join(' ') : undefined;
+  const { fieldId, hintId, errorId, describedBy } = useFieldIds({ id, hint, error });
 
   return (
     <div className={styles.field}>
-      <label htmlFor={inputId} className={styles.label}>
+      <label htmlFor={fieldId} className={styles.label}>
         {label}
       </label>
       <input
-        id={inputId}
+        id={fieldId}
         className={joinClassNames(styles.input, error && styles.invalid, className)}
         aria-invalid={Boolean(error)}
         aria-describedby={describedBy}
