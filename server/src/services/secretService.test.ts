@@ -119,6 +119,17 @@ describe('secretService', () => {
       expect(secretRepository.consumeView).not.toHaveBeenCalled();
     });
 
+    it('returns unavailable instead of forbidden when an IP-locked secret has expired', async () => {
+      secretRepository.findSecretById.mockResolvedValue(
+        buildSecret({ allowedIp: ALLOWED_IP, expiresAt: NOW }),
+      );
+
+      const result = await secretService.viewSecret(SECRET_ID, OTHER_IP);
+
+      expect(result).toEqual({ status: 'unavailable' });
+      expect(secretRepository.consumeView).not.toHaveBeenCalled();
+    });
+
     it('returns forbidden when the requester IP is missing', async () => {
       secretRepository.findSecretById.mockResolvedValue(buildSecret({ allowedIp: ALLOWED_IP }));
 
