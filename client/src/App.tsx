@@ -1,22 +1,32 @@
 import { Button } from './components/Button';
 import { Card } from './components/Card';
 import { CopyField } from './components/CopyField';
-import { Footer } from './components/Footer';
-import { Header } from './components/Header';
 import { InputField } from './components/InputField';
 import { MonoText } from './components/MonoText';
 import { Notice } from './components/Notice';
+import { PageLayout } from './components/PageLayout';
 import { Toggle } from './components/Toggle';
 
 export function App() {
   return (
-    <>
-      <Header />
-
-      <Button variant="primary">Create link</Button>
-      <Button>Copy</Button>
-      <Button variant="danger">Yes, delete it</Button>
-      <Button variant="dangerOutline">Delete now</Button>
+    <PageLayout
+      aside={
+        <>
+          <Card heading="How it works" variant="muted">
+            <p>We encrypt your secret before it’s saved.</p>
+          </Card>
+          <Card heading="Settings">
+            <p>Can be opened 3 times</p>
+          </Card>
+        </>
+      }
+    >
+      <div>
+        <Button variant="primary">Create link</Button>
+        <Button>Copy</Button>
+        <Button variant="danger">Yes, delete it</Button>
+        <Button variant="dangerOutline">Delete now</Button>
+      </div>
 
       <InputField label="Passphrase" type="password" hint="Share it another way, like a call." />
       <InputField
@@ -27,15 +37,10 @@ export function App() {
 
       <Toggle label="Only open from one IP" />
       <Toggle label="Require a passphrase" defaultChecked />
-      <Toggle label="1 hour" variant="pill" />
-      <Toggle label="1 day" variant="pill" defaultChecked />
-
-      <Card heading="How it works" variant="muted">
-        <p>We encrypt your secret before it’s saved.</p>
-      </Card>
-      <Card heading="Settings">
-        <p>Can be opened 3 times</p>
-      </Card>
+      <div>
+        <Toggle label="1 hour" variant="pill" />
+        <Toggle label="1 day" variant="pill" defaultChecked />
+      </div>
 
       <CopyField
         label="Secret link"
@@ -50,8 +55,6 @@ export function App() {
       <p>
         Only works from <MonoText>203.0.113.42</MonoText>
       </p>
-
-      <Footer />
-    </>
+    </PageLayout>
   );
 }
