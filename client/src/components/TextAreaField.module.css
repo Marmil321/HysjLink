@@ -17,4 +17,5 @@
 
 .hint {
   composes: hint from './InputField.module.css';
+  align-self: flex-end;
 }
