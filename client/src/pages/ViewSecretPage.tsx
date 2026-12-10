@@ -1,9 +1,62 @@
+import { useEffect, useRef, useState } from 'react';
+import { useParams } from 'react-router';
+import type { ViewSecretResponseDto } from '../../../shared/src/secretDto';
+import { Button } from '../components/Button';
+import { ErrorField } from '../components/ErrorField';
 import { PageLayout } from '../components/PageLayout';
+import { RevealedSecret } from '../features/view-secret/RevealedSecret';
+import { viewSecret } from '../utils/secretApi';
+import styles from './ViewSecretPage.module.css';
 
 export function ViewSecretPage() {
+  const { id = '' } = useParams();
+  const headingRef = useRef<HTMLHeadingElement>(null);
+  const [revealedSecret, setRevealedSecret] = useState<ViewSecretResponseDto | null>(null);
+  const [failureMessage, setFailureMessage] = useState('');
+  const [isOpening, setIsOpening] = useState(false);
+
+  useEffect(() => {
+    if (revealedSecret) {
+      headingRef.current?.focus();
+    }
+  }, [revealedSecret]);
+
+  async function handleOpen() {
+    setFailureMessage('');
+    setIsOpening(true);
+    const result = await viewSecret(id);
+    setIsOpening(false);
+
+    if (result.status === 'viewed') {
+      setRevealedSecret(result.secret);
+    } else {
+      setFailureMessage(result.message);
+    }
+  }
+
   return (
     <PageLayout hasShareLink={false}>
-      <h1>Here’s your secret</h1>
+      <h1 ref={headingRef} tabIndex={-1} className={styles.heading}>
+        {revealedSecret ? 'Here’s your secret' : 'Someone shared a secret with you'}
+      </h1>
+      {revealedSecret ? (
+        <RevealedSecret secret={revealedSecret} />
+      ) : (
+        <>
+          <p className={styles.intro}>
+            Opening it uses up one of its views. Open it when you are ready to copy it.
+          </p>
+          <Button
+            variant="primary"
+            className={styles.openButton}
+            disabled={isOpening}
+            onClick={handleOpen}
+          >
+            {isOpening ? 'Opening…' : 'Show secret'}
+          </Button>
+          {failureMessage && <ErrorField role="alert">{failureMessage}</ErrorField>}
+        </>
+      )}
     </PageLayout>
   );
 }
