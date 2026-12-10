@@ -1,0 +1,181 @@
+import { once } from 'node:events';
+import type { Server } from 'node:http';
+import type { AddressInfo } from 'node:net';
+import type { Pool } from 'pg';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import type {
+  CreateSecretRequestDto,
+  CreateSecretResponseDto,
+  ViewSecretResponseDto,
+} from '../../../shared/src/secretDto.js';
+import { createApp } from '../app.js';
+import { loadServerConfig } from '../config/serverConfig.js';
+import { createSecretController } from '../controllers/secretController.js';
+import { createPool } from '../db/pool.js';
+import { createRateLimitMiddleware } from '../middleware/rateLimitMiddleware.js';
+import { createSecretRepository } from '../repositories/secretRepository.js';
+import { createEncryptionService } from '../services/encryptionService.js';
+import { createSecretService } from '../services/secretService.js';
+import { createSecretRoutes } from './secretRoutes.js';
+
+const ENV_FILE_PATH = new URL('../../../.env', import.meta.url);
+const LOOPBACK_IP = '127.0.0.1';
+const OTHER_IP = '203.0.113.7';
+const UNKNOWN_SECRET_ID = '3f8b1c2e-6d4a-4b7e-9c1f-2a5d8e7b6c40';
+const PLAINTEXT = 'sk-integration-test-key';
+
+const DEFAULT_CREATE_REQUEST: CreateSecretRequestDto = {
+  content: PLAINTEXT,
+  maxViews: 1,
+  expiresInMinutes: 60,
+  allowedIp: null,
+};
+
+describe('secret routes', () => {
+  let pool: Pool;
+  let server: Server;
+  let baseUrl: string;
+  const createdSecretIds: string[] = [];
+
+  beforeAll(async () => {
+    process.loadEnvFile(ENV_FILE_PATH);
+    const { databaseUrl, encryptionKey } = loadServerConfig(process.env);
+    pool = createPool(databaseUrl);
+
+    const secretService = createSecretService({
+      secretRepository: createSecretRepository(pool),
+      encryptionService: createEncryptionService(encryptionKey),
+    });
+    const secretRoutes = createSecretRoutes(
+      createSecretController(secretService),
+      createRateLimitMiddleware(),
+    );
+
+    server = createApp(secretRoutes).listen(0, LOOPBACK_IP);
+    await once(server, 'listening');
+    const { port } = server.address() as AddressInfo;
+    baseUrl = `http://${LOOPBACK_IP}:${port}/api/secrets`;
+  });
+
+  afterAll(async () => {
+    await pool.query('DELETE FROM secrets WHERE id = ANY($1)', [createdSecretIds]);
+    await pool.end();
+    server.close();
+  });
+
+  function postSecret(body: unknown): Promise<Response> {
+    return fetch(baseUrl, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+  }
+
+  async function createSecret(
+    overrides: Partial<CreateSecretRequestDto> = {},
+  ): Promise<CreateSecretResponseDto> {
+    const response = await postSecret({ ...DEFAULT_CREATE_REQUEST, ...overrides });
+    expect(response.status).toBe(201);
+    const secret: CreateSecretResponseDto = await response.json();
+    createdSecretIds.push(secret.id);
+    return secret;
+  }
+
+  function getSecret(id: string): Promise<Response> {
+    return fetch(`${baseUrl}/${id}`);
+  }
+
+  describe('POST /api/secrets', () => {
+    it('creates a secret with a random UUID and stores only the encrypted content', async () => {
+      const secret = await createSecret({ maxViews: 3 });
+
+      expect(secret.id).toMatch(/^[0-9a-f-]{36}$/);
+      expect(secret.maxViews).toBe(3);
+      const { rows } = await pool.query<{ encryptedPayload: Buffer }>(
+        'SELECT encrypted_payload AS "encryptedPayload" FROM secret_payloads WHERE secret_id = $1',
+        [secret.id],
+      );
+      expect(rows[0].encryptedPayload.toString()).not.toContain(PLAINTEXT);
+    });
+
+    it('rejects an invalid request with field errors', async () => {
+      const response = await postSecret({ content: '', maxViews: 0, expiresInMinutes: 60 });
+
+      expect(response.status).toBe(400);
+      const { errors } = await response.json();
+      expect(Object.keys(errors)).toEqual(['content', 'maxViews']);
+    });
+
+    it('rejects an IP lock that is not a valid IP address', async () => {
+      const response = await postSecret({ ...DEFAULT_CREATE_REQUEST, allowedIp: 'not-an-ip' });
+
+      expect(response.status).toBe(400);
+      expect(await response.json()).toEqual({ errors: { allowedIp: 'Enter a valid IP address' } });
+    });
+  });
+
+  describe('GET /api/secrets/:id', () => {
+    it('returns the decrypted content and the remaining views', async () => {
+      const { id } = await createSecret({ maxViews: 2 });
+
+      const response = await getSecret(id);
+
+      expect(response.status).toBe(200);
+      const body: ViewSecretResponseDto = await response.json();
+      expect(body).toEqual({ content: PLAINTEXT, remainingViews: 1 });
+    });
+
+    it('deletes the secret after the last view so it cannot be opened again', async () => {
+      const { id } = await createSecret({ maxViews: 1 });
+
+      expect((await getSecret(id)).status).toBe(200);
+      expect((await getSecret(id)).status).toBe(404);
+      const { rowCount } = await pool.query('SELECT 1 FROM secrets WHERE id = $1', [id]);
+      expect(rowCount).toBe(0);
+    });
+
+    it('returns 404 for an expired secret', async () => {
+      const { id } = await createSecret();
+      await pool.query(
+        `UPDATE secrets
+         SET created_at = now() - interval '2 hours', expires_at = now() - interval '1 hour'
+         WHERE id = $1`,
+        [id],
+      );
+
+      const response = await getSecret(id);
+
+      expect(response.status).toBe(404);
+    });
+
+    it('opens a secret locked to the requester IP', async () => {
+      const { id } = await createSecret({ allowedIp: LOOPBACK_IP });
+
+      const response = await getSecret(id);
+
+      expect(response.status).toBe(200);
+    });
+
+    it('returns 403 without using a view when the requester IP does not match', async () => {
+      const { id } = await createSecret({ allowedIp: OTHER_IP });
+
+      const response = await getSecret(id);
+
+      expect(response.status).toBe(403);
+      const { rows } = await pool.query<{ viewCount: number }>(
+        'SELECT view_count AS "viewCount" FROM secrets WHERE id = $1',
+        [id],
+      );
+      expect(rows[0].viewCount).toBe(0);
+    });
+
+    it.each([
+      ['an id that is not a UUID', 'not-a-uuid'],
+      ['an unknown UUID', UNKNOWN_SECRET_ID],
+    ])('returns 404 for %s', async (_label, id) => {
+      const response = await getSecret(id);
+
+      expect(response.status).toBe(404);
+    });
+  });
+});
