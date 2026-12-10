@@ -4,7 +4,7 @@ import type {
   CreateSecretValidation,
 } from './secretDto.js';
 
-const BYTES_PER_KILOBYTE = 1024;
+export const BYTES_PER_KILOBYTE = 1024;
 
 export const MAX_CONTENT_KILOBYTES = 10;
 export const MAX_CONTENT_BYTES = MAX_CONTENT_KILOBYTES * BYTES_PER_KILOBYTE;
@@ -24,11 +24,15 @@ function isIntegerInRange(value: unknown, min: number, max: number): boolean {
   return typeof value === 'number' && Number.isInteger(value) && value >= min && value <= max;
 }
 
+export function countContentBytes(content: string): number {
+  return new TextEncoder().encode(content).length;
+}
+
 function isValidContent(value: unknown): boolean {
   return (
     typeof value === 'string' &&
     value.trim().length > 0 &&
-    new TextEncoder().encode(value).length <= MAX_CONTENT_BYTES
+    countContentBytes(value) <= MAX_CONTENT_BYTES
   );
 }
 
