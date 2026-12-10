@@ -6,13 +6,13 @@ type CardVariant = 'plain' | 'muted';
 
 type CardProps = HTMLAttributes<HTMLDivElement> & {
   heading?: string;
-  headingRef?: Ref<HTMLHeadingElement>;
+  focusHeadingRef?: Ref<HTMLHeadingElement>;
   variant?: CardVariant;
 };
 
 export function Card({
   heading,
-  headingRef,
+  focusHeadingRef,
   variant = 'plain',
   className,
   children,
@@ -21,7 +21,11 @@ export function Card({
   return (
     <div className={joinClassNames(styles.card, styles[variant], className)} {...props}>
       {heading && (
-        <h2 ref={headingRef} tabIndex={headingRef ? -1 : undefined} className={styles.heading}>
+        <h2
+          ref={focusHeadingRef}
+          tabIndex={focusHeadingRef ? -1 : undefined}
+          className={styles.heading}
+        >
           {heading}
         </h2>
       )}

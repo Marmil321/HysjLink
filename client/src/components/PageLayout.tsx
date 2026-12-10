@@ -1,10 +1,9 @@
 import type { ReactNode } from 'react';
+import { APP_NAME } from '../appInfo';
 import { joinClassNames } from '../utils/joinClassNames';
 import { Footer } from './Footer';
 import { Header } from './Header';
 import styles from './PageLayout.module.css';
-
-const APP_NAME = 'HysjLink';
 
 type PageLayoutProps = {
   title: string;

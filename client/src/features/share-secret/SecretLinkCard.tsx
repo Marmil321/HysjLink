@@ -33,7 +33,7 @@ export function SecretLinkCard({ secret, onReset }: SecretLinkCardProps) {
   }, []);
 
   return (
-    <Card heading="Your link is ready" headingRef={headingRef}>
+    <Card heading="Your link is ready" focusHeadingRef={headingRef}>
       <CopyField
         label="Secret link"
         value={secretUrl}
