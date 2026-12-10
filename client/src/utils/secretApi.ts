@@ -2,18 +2,48 @@ import type {
   CreateSecretErrors,
   CreateSecretRequestDto,
   CreateSecretResponseDto,
+  ViewSecretResponseDto,
 } from '../../../shared/src/secretDto';
 
 const SECRETS_ENDPOINT = '/api/secrets';
 const BAD_REQUEST_STATUS = 400;
+const FORBIDDEN_STATUS = 403;
+const NOT_FOUND_STATUS = 404;
 const TOO_MANY_REQUESTS_STATUS = 429;
-const TOO_MANY_REQUESTS_MESSAGE = 'Too many requests. Wait a few minutes and try again.';
 const UNEXPECTED_ERROR_MESSAGE = 'Something went wrong. Try again.';
+
+const FAILURE_MESSAGES_BY_STATUS: Partial<Record<number, string>> = {
+  [FORBIDDEN_STATUS]: 'This secret can only be opened from a different IP address.',
+  [NOT_FOUND_STATUS]: 'This secret does not exist, has expired or has already been opened.',
+  [TOO_MANY_REQUESTS_STATUS]: 'Too many requests. Wait a few minutes and try again.',
+};
+
+type FailedResult = { status: 'failed'; message: string };
 
 export type CreateSecretResult =
   | { status: 'created'; secret: CreateSecretResponseDto }
   | { status: 'invalid'; errors: CreateSecretErrors }
-  | { status: 'failed'; message: string };
+  | FailedResult;
+
+export type ViewSecretResult = { status: 'viewed'; secret: ViewSecretResponseDto } | FailedResult;
+
+function createFailedResult(response: Response): FailedResult {
+  const message = FAILURE_MESSAGES_BY_STATUS[response.status] ?? UNEXPECTED_ERROR_MESSAGE;
+  return { status: 'failed', message };
+}
+
+async function requestSecretApi<Result>(
+  path: string,
+  init: RequestInit,
+  readResponse: (response: Response) => Promise<Result>,
+): Promise<Result | FailedResult> {
+  try {
+    const response = await fetch(path, init);
+    return await readResponse(response);
+  } catch {
+    return { status: 'failed', message: UNEXPECTED_ERROR_MESSAGE };
+  }
+}
 
 async function readCreateSecretResponse(response: Response): Promise<CreateSecretResult> {
   if (response.ok) {
@@ -24,21 +54,33 @@ async function readCreateSecretResponse(response: Response): Promise<CreateSecre
     const { errors }: { errors: CreateSecretErrors } = await response.json();
     return { status: 'invalid', errors };
   }
-  if (response.status === TOO_MANY_REQUESTS_STATUS) {
-    return { status: 'failed', message: TOO_MANY_REQUESTS_MESSAGE };
-  }
-  return { status: 'failed', message: UNEXPECTED_ERROR_MESSAGE };
+  return createFailedResult(response);
 }
 
-export async function createSecret(request: CreateSecretRequestDto): Promise<CreateSecretResult> {
-  try {
-    const response = await fetch(SECRETS_ENDPOINT, {
+async function readViewSecretResponse(response: Response): Promise<ViewSecretResult> {
+  if (response.ok) {
+    const secret: ViewSecretResponseDto = await response.json();
+    return { status: 'viewed', secret };
+  }
+  return createFailedResult(response);
+}
+
+export function createSecret(request: CreateSecretRequestDto): Promise<CreateSecretResult> {
+  return requestSecretApi(
+    SECRETS_ENDPOINT,
+    {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(request),
-    });
-    return await readCreateSecretResponse(response);
-  } catch {
-    return { status: 'failed', message: UNEXPECTED_ERROR_MESSAGE };
-  }
+    },
+    readCreateSecretResponse,
+  );
+}
+
+export function viewSecret(id: string): Promise<ViewSecretResult> {
+  return requestSecretApi(
+    `${SECRETS_ENDPOINT}/${encodeURIComponent(id)}`,
+    { method: 'GET', cache: 'no-store' },
+    readViewSecretResponse,
+  );
 }
