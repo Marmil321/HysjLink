@@ -1,0 +1,17 @@
+{
+  "name": "HysjLink",
+  "short_name": "HysjLink",
+  "description": "Generate links to send encrypted secrets or API keys.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#2b6cd4",
+  "icons": [
+    {
+      "src": "/favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}
