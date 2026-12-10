@@ -1,10 +1,10 @@
-import type { TextareaHTMLAttributes } from 'react';
+import type { ComponentProps } from 'react';
 import { useFieldIds } from '../hooks/useFieldIds';
 import { joinClassNames } from '../utils/joinClassNames';
 import { ErrorField } from './ErrorField';
 import styles from './TextAreaField.module.css';
 
-type TextAreaFieldProps = TextareaHTMLAttributes<HTMLTextAreaElement> & {
+type TextAreaFieldProps = ComponentProps<'textarea'> & {
   label: string;
   hint?: string;
   error?: string;
