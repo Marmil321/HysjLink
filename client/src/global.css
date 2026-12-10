@@ -7,3 +7,7 @@ body {
   outline: var(--focus-ring);
   outline-offset: var(--focus-ring-offset);
 }
+
+[tabindex='-1']:focus {
+  outline: none;
+}
