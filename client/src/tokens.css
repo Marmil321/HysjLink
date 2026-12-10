@@ -28,4 +28,6 @@
   --radius-pill: 999px;
 
   --focus-ring: 3px solid var(--color-accent);
+  --focus-ring-offset: 2px;
+  --disabled-opacity: 0.5;
 }

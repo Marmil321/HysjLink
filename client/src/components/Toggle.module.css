@@ -1,0 +1,101 @@
+.toggle {
+  display: flex;
+  align-items: center;
+  cursor: pointer;
+}
+
+.switch {
+  justify-content: space-between;
+  gap: var(--space-md);
+  font-weight: var(--font-weight-bold);
+}
+
+.switch .input {
+  --knob-size: 1.25rem;
+
+  appearance: none;
+  position: relative;
+  flex-shrink: 0;
+  width: 3.25rem;
+  height: 1.75rem;
+  margin: 0;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-pill);
+  background: var(--color-background);
+  cursor: pointer;
+  transition: background-color 150ms;
+}
+
+.switch .input::before {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: var(--space-xs);
+  width: var(--knob-size);
+  height: var(--knob-size);
+  border-radius: 50%;
+  background: var(--color-text);
+  transform: translateY(-50%);
+  transition:
+    left 150ms,
+    background-color 150ms;
+}
+
+.switch .input:checked {
+  border-color: var(--color-accent);
+  background: var(--color-accent);
+}
+
+.switch .input:checked::before {
+  left: calc(100% - var(--knob-size) - var(--space-xs));
+  background: var(--color-background);
+}
+
+.switch .input:disabled {
+  opacity: var(--disabled-opacity);
+  cursor: not-allowed;
+}
+
+.pill {
+  position: relative;
+  display: inline-flex;
+  padding: var(--space-sm) var(--space-md);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-pill);
+  background: var(--color-background);
+  color: var(--color-text);
+  user-select: none;
+  transition: background-color 150ms;
+}
+
+.pill .input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  opacity: 0;
+}
+
+.pill:has(.input:checked) {
+  border-color: var(--color-accent);
+  background: var(--color-accent);
+  color: var(--color-background);
+}
+
+.pill:has(.input:focus-visible) {
+  outline: var(--focus-ring);
+  outline-offset: var(--focus-ring-offset);
+}
+
+.pill:has(.input:disabled) {
+  opacity: var(--disabled-opacity);
+  cursor: not-allowed;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .switch .input,
+  .switch .input::before,
+  .pill {
+    transition: none;
+  }
+}
