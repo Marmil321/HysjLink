@@ -1,4 +1,5 @@
 import type { ButtonHTMLAttributes } from 'react';
+import { joinClassNames } from '../utils/joinClassNames';
 import styles from './Button.module.css';
 
 type ButtonVariant = 'primary' | 'secondary' | 'danger' | 'dangerOutline';
@@ -13,7 +14,11 @@ export function Button({
   className,
   ...props
 }: ButtonProps) {
-  const classNames = [styles.button, styles[variant], className].filter(Boolean).join(' ');
-
-  return <button type={type} className={classNames} {...props} />;
+  return (
+    <button
+      type={type}
+      className={joinClassNames(styles.button, styles[variant], className)}
+      {...props}
+    />
+  );
 }
