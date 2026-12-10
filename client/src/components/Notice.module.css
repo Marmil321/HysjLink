@@ -1,0 +1,6 @@
+.notice {
+  padding: var(--space-sm) var(--space-md);
+  border: 1px dashed var(--color-notice-border);
+  background: var(--color-notice);
+  color: var(--color-text);
+}

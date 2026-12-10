@@ -2,6 +2,8 @@ import { Button } from './components/Button';
 import { Card } from './components/Card';
 import { CopyField } from './components/CopyField';
 import { InputField } from './components/InputField';
+import { MonoText } from './components/MonoText';
+import { Notice } from './components/Notice';
 import { Toggle } from './components/Toggle';
 
 export function App() {
@@ -38,6 +40,12 @@ export function App() {
         buttonVariant="primary"
       />
       <CopyField label="Manage link" value="https://hysj.link/m/9xTq" />
+
+      <Notice>Remember to send the passphrase separately, not in the same chat.</Notice>
+
+      <p>
+        Only works from <MonoText>203.0.113.42</MonoText>
+      </p>
     </>
   );
 }

@@ -13,7 +13,7 @@
   --color-notice-border: #c9b400;
 
   --font-sans: 'IBM Plex Sans', system-ui, sans-serif;
-  --font-mono: ui-monospace, Menlo, Consolas, monospace;
+  --font-mono: 'IBM Plex Mono', ui-monospace, Menlo, Consolas, monospace;
   --font-weight-regular: 400;
   --font-weight-bold: 700;
 
