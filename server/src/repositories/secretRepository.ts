@@ -53,6 +53,16 @@ export function createSecretRepository(db: DatabaseClient): SecretRepository {
       return rows[0] ?? null;
     },
 
+    async findAvailableSecretByRevokeKeyHash(id: string, revokeKeyHash: Buffer) {
+      const { rows } = await db.query<Secret>(
+        `SELECT ${SECRET_COLUMNS}
+         FROM secrets
+         WHERE id = $1 AND revoke_key_hash = $2 AND ${IS_AVAILABLE}`,
+        [id, revokeKeyHash],
+      );
+      return rows[0] ?? null;
+    },
+
     async consumeView(id: string) {
       const { rows } = await db.query<SecretWithPayload>(
         `WITH consumed_secret AS (

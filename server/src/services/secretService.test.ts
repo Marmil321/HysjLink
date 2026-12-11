@@ -57,6 +57,8 @@ function createFakeSecretRepository() {
   return {
     createSecret: vi.fn<SecretRepository['createSecret']>(),
     findAvailableSecretById: vi.fn<SecretRepository['findAvailableSecretById']>(),
+    findAvailableSecretByRevokeKeyHash:
+      vi.fn<SecretRepository['findAvailableSecretByRevokeKeyHash']>(),
     consumeView: vi.fn<SecretRepository['consumeView']>(),
     revokeSecret: vi.fn<SecretRepository['revokeSecret']>(),
     deleteSecret: vi.fn<SecretRepository['deleteSecret']>(),

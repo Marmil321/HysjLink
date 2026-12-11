@@ -2,8 +2,10 @@ import type { CreateSecretRequestDto } from '../../../shared/src/secretDto.js';
 import type { EncryptionService } from '../types/encryption.js';
 import type {
   CreatedSecret,
+  Secret,
   SecretRepository,
   SecretService,
+  SecretStatus,
   ViewSecretResult,
 } from '../types/secret.js';
 import { isSameIpAddress } from '../utils/ipAddress.js';
@@ -15,6 +17,10 @@ const FORBIDDEN_RESULT: ViewSecretResult = { status: 'forbidden' };
 interface SecretServiceDependencies {
   secretRepository: SecretRepository;
   encryptionService: EncryptionService;
+}
+
+function countRemainingViews({ maxViews, viewCount }: Pick<Secret, 'maxViews' | 'viewCount'>) {
+  return maxViews - viewCount;
 }
 
 async function tryDeleteSecret(secretRepository: SecretRepository, id: string): Promise<boolean> {
@@ -60,11 +66,23 @@ export function createSecretService({
       }
 
       const content = encryptionService.decrypt(consumedSecret);
-      const remainingViews = consumedSecret.maxViews - consumedSecret.viewCount;
+      const remainingViews = countRemainingViews(consumedSecret);
       if (remainingViews === 0) {
         await tryDeleteSecret(secretRepository, id);
       }
       return { status: 'viewed', content, remainingViews };
+    },
+
+    async getSecretStatus(id: string, revokeKey: string): Promise<SecretStatus | null> {
+      const secret = await secretRepository.findAvailableSecretByRevokeKeyHash(
+        id,
+        hashRevokeKey(revokeKey),
+      );
+      if (!secret) {
+        return null;
+      }
+      const { maxViews, expiresAt, allowedIp } = secret;
+      return { maxViews, remainingViews: countRemainingViews(secret), expiresAt, allowedIp };
     },
 
     revokeSecret(id: string, revokeKey: string): Promise<boolean> {

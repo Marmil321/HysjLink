@@ -16,6 +16,13 @@ export type RevokeSecretRequestDto = {
   revokeKey: string;
 };
 
+export type SecretStatusResponseDto = {
+  maxViews: number;
+  remainingViews: number;
+  expiresAt: string;
+  allowedIp: string | null;
+};
+
 export type ViewSecretResponseDto = {
   content: string;
   remainingViews: number;
