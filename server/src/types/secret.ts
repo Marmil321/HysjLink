@@ -36,8 +36,9 @@ export interface SecretRepository {
 
 export type CreatedSecret = Pick<Secret, 'id' | 'maxViews' | 'expiresAt'> & { revokeKey: string };
 
-export type SecretStatus = Pick<Secret, 'maxViews' | 'expiresAt' | 'allowedIp'> & {
+export type SecretStatus = Pick<Secret, 'maxViews' | 'expiresAt'> & {
   remainingViews: number;
+  hasIpLock: boolean;
 };
 
 export type ViewSecretResult =

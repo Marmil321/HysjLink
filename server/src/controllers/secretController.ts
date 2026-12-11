@@ -77,12 +77,12 @@ export function createSecretController(secretService: SecretService): SecretCont
         return;
       }
 
-      const { maxViews, remainingViews, expiresAt, allowedIp } = status;
+      const { maxViews, remainingViews, expiresAt, hasIpLock } = status;
       const response: SecretStatusResponseDto = {
         maxViews,
         remainingViews,
         expiresAt: expiresAt.toISOString(),
-        allowedIp,
+        hasIpLock,
       };
       res.json(response);
     },

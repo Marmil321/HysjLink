@@ -82,7 +82,12 @@ export function createSecretService({
         return null;
       }
       const { maxViews, expiresAt, allowedIp } = secret;
-      return { maxViews, remainingViews: countRemainingViews(secret), expiresAt, allowedIp };
+      return {
+        maxViews,
+        remainingViews: countRemainingViews(secret),
+        expiresAt,
+        hasIpLock: allowedIp !== null,
+      };
     },
 
     revokeSecret(id: string, revokeKey: string): Promise<boolean> {

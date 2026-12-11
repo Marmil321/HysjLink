@@ -20,7 +20,7 @@ export type SecretStatusResponseDto = {
   maxViews: number;
   remainingViews: number;
   expiresAt: string;
-  allowedIp: string | null;
+  hasIpLock: boolean;
 };
 
 export type ViewSecretResponseDto = {
