@@ -44,6 +44,7 @@ function createFakeSecretRepository() {
     createSecret: vi.fn<SecretRepository['createSecret']>(),
     findAvailableSecretById: vi.fn<SecretRepository['findAvailableSecretById']>(),
     consumeView: vi.fn<SecretRepository['consumeView']>(),
+    revokeSecret: vi.fn<SecretRepository['revokeSecret']>(),
     deleteSecret: vi.fn<SecretRepository['deleteSecret']>(),
     deleteUnavailableSecrets: vi.fn<SecretRepository['deleteUnavailableSecrets']>(),
   } satisfies SecretRepository;
@@ -83,12 +84,14 @@ describe('secretService', () => {
         maxViews: 3,
         expiresInMinutes: EXPIRES_IN_MINUTES,
         allowedIp: ALLOWED_IP,
+        revokeKeyHash: expect.any(Buffer),
         ...ENCRYPTED_PAYLOAD,
       });
       expect(createdSecret).toEqual({
         id: SECRET_ID,
         maxViews: 3,
         expiresAt: EXPIRES_AT,
+        revokeKey: expect.any(String),
       });
     });
   });
