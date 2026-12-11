@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { useFieldIds } from '../hooks/useFieldIds';
 import styles from './NumberStepper.module.css';
 
@@ -12,9 +13,15 @@ type NumberStepperProps = {
 
 export function NumberStepper({ label, hint, value, min, max, onChange }: NumberStepperProps) {
   const { fieldId, hintId, describedBy } = useFieldIds({ hint });
+  const [draft, setDraft] = useState(String(value));
+
+  function clamp(nextValue: number): number {
+    return Math.min(max, Math.max(min, nextValue));
+  }
 
   function changeTo(nextValue: number) {
-    onChange(Math.min(max, Math.max(min, nextValue)));
+    setDraft(String(clamp(nextValue)));
+    onChange(clamp(nextValue));
   }
 
   return (
@@ -40,14 +47,16 @@ export function NumberStepper({ label, hint, value, min, max, onChange }: Number
             inputMode="numeric"
             min={min}
             max={max}
-            value={value}
+            value={draft}
             aria-describedby={describedBy}
             onChange={(event) => {
+              setDraft(event.target.value);
               const nextValue = Number(event.target.value);
-              if (Number.isInteger(nextValue)) {
-                changeTo(nextValue);
+              if (event.target.value !== '' && Number.isInteger(nextValue)) {
+                onChange(clamp(nextValue));
               }
             }}
+            onBlur={() => setDraft(String(value))}
           />
           <button
             type="button"
