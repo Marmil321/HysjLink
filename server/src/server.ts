@@ -25,7 +25,7 @@ createApp(secretRoutes, trustedProxyHops).listen(port, (error) => {
   if (error) {
     throw error;
   }
-  process.stdout.write(`HYSJlink API listening on http://localhost:${port}\n`);
+  process.stdout.write(`HysjLink API listening on http://localhost:${port}\n`);
 });
 
 startExpiredSecretCleanupJob(secretService);

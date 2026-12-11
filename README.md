@@ -1,7 +1,7 @@
 <h1>
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="client/src/assets/logoDark.svg">
-    <img src="client/src/assets/logo.svg" alt="HYSJlink" width="300">
+    <img src="client/src/assets/logo.svg" alt="HysjLink" width="300">
   </picture>
 </h1>
 
