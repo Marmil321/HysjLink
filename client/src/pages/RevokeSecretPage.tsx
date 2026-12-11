@@ -39,7 +39,11 @@ export function RevokeSecretPage() {
       <h1 ref={headingRef} tabIndex={-1} className={styles.heading}>
         {isRevoked ? 'Secret revoked' : 'Revoke this secret'}
       </h1>
-      {!isRevoked && (
+      {isRevoked ? (
+        <p className={styles.deletedMessage}>
+          <span aria-hidden="true">✓</span> Deleted. That link won’t open anymore.
+        </p>
+      ) : (
         <Card heading="Delete this secret now?" variant="danger">
           <p className={styles.warning}>
             The link will stop working right away. This can’t be undone.
