@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useLocation, useParams } from 'react-router';
 import { Button } from '../components/Button';
+import { Card } from '../components/Card';
 import { ErrorField } from '../components/ErrorField';
 import { PageLayout } from '../components/PageLayout';
 import { revokeSecret } from '../utils/secretApi';
@@ -39,17 +40,20 @@ export function RevokeSecretPage() {
         {isRevoked ? 'Secret revoked' : 'Revoke this secret'}
       </h1>
       {!isRevoked && (
-        <>
+        <Card heading="Delete this secret now?" variant="danger">
+          <p className={styles.warning}>
+            The link will stop working right away. This can’t be undone.
+          </p>
           <Button
             variant="danger"
             className={styles.revokeButton}
             disabled={isRevoking}
             onClick={handleRevoke}
           >
-            {isRevoking ? 'Revoking…' : 'Revoke secret'}
+            {isRevoking ? 'Deleting…' : 'Yes, delete it'}
           </Button>
           {failureMessage && <ErrorField role="alert">{failureMessage}</ErrorField>}
-        </>
+        </Card>
       )}
     </PageLayout>
   );

@@ -2,7 +2,7 @@ import type { HTMLAttributes, Ref } from 'react';
 import { joinClassNames } from '../utils/joinClassNames';
 import styles from './Card.module.css';
 
-type CardVariant = 'plain' | 'muted';
+type CardVariant = 'plain' | 'muted' | 'danger';
 
 type CardProps = HTMLAttributes<HTMLDivElement> & {
   heading?: string;
