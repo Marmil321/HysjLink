@@ -6,12 +6,8 @@ import { Card } from '../../components/Card';
 import { CopyField } from '../../components/CopyField';
 import { Notice } from '../../components/Notice';
 import { ROUTE_PATHS } from '../../routePaths';
+import { formatExpiry } from '../../utils/formatExpiry';
 import styles from './SecretLinkCard.module.css';
-
-const EXPIRY_FORMAT = new Intl.DateTimeFormat(undefined, {
-  dateStyle: 'medium',
-  timeStyle: 'short',
-});
 
 type SecretLinkCardProps = {
   secret: CreateSecretResponseDto;
@@ -35,7 +31,7 @@ export function SecretLinkCard({ secret, onReset }: SecretLinkCardProps) {
     generatePath(ROUTE_PATHS.revokeSecret, { id: secret.id }),
     secret.revokeKey,
   );
-  const expiresAt = EXPIRY_FORMAT.format(new Date(secret.expiresAt));
+  const expiresAt = formatExpiry(secret.expiresAt);
 
   useEffect(() => {
     headingRef.current?.focus();

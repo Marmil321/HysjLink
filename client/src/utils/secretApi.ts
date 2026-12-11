@@ -3,6 +3,7 @@ import type {
   CreateSecretRequestDto,
   CreateSecretResponseDto,
   RevokeSecretRequestDto,
+  SecretStatusResponseDto,
   ViewSecretResponseDto,
 } from '../../../shared/src/secretDto';
 
@@ -30,10 +31,13 @@ export type CreateSecretResult =
 
 export type ViewSecretResult = { status: 'viewed'; secret: ViewSecretResponseDto } | FailedResult;
 
+export type SecretStatusResult =
+  { status: 'found'; secretStatus: SecretStatusResponseDto } | FailedResult;
+
 export type RevokeSecretResult = { status: 'revoked' } | FailedResult;
 
-function createSecretPath(id: string, action: string): string {
-  return `${SECRETS_ENDPOINT}/${encodeURIComponent(id)}/${action}`;
+function createSecretPath(id: string): string {
+  return `${SECRETS_ENDPOINT}/${encodeURIComponent(id)}`;
 }
 
 function createJsonPostInit(body: unknown): RequestInit {
@@ -82,14 +86,26 @@ async function readViewSecretResponse(response: Response): Promise<ViewSecretRes
   return createFailedResult(response);
 }
 
-async function readRevokeSecretResponse(response: Response): Promise<RevokeSecretResult> {
-  if (response.ok) {
-    return { status: 'revoked' };
-  }
+function createRevokeLinkFailedResult(response: Response): FailedResult {
   if (response.status === NOT_FOUND_STATUS) {
     return { status: 'failed', message: REVOKE_NOT_FOUND_MESSAGE };
   }
   return createFailedResult(response);
+}
+
+async function readSecretStatusResponse(response: Response): Promise<SecretStatusResult> {
+  if (response.ok) {
+    const secretStatus: SecretStatusResponseDto = await response.json();
+    return { status: 'found', secretStatus };
+  }
+  return createRevokeLinkFailedResult(response);
+}
+
+async function readRevokeSecretResponse(response: Response): Promise<RevokeSecretResult> {
+  if (response.ok) {
+    return { status: 'revoked' };
+  }
+  return createRevokeLinkFailedResult(response);
 }
 
 export function createSecret(request: CreateSecretRequestDto): Promise<CreateSecretResult> {
@@ -98,16 +114,24 @@ export function createSecret(request: CreateSecretRequestDto): Promise<CreateSec
 
 export function viewSecret(id: string): Promise<ViewSecretResult> {
   return requestSecretApi(
-    createSecretPath(id, 'views'),
+    `${createSecretPath(id)}/views`,
     { method: 'POST', cache: 'no-store' },
     readViewSecretResponse,
+  );
+}
+
+export function getSecretStatus(id: string, revokeKey: string): Promise<SecretStatusResult> {
+  return requestSecretApi(
+    createSecretPath(id),
+    { cache: 'no-store', headers: { Authorization: `Bearer ${revokeKey}` } },
+    readSecretStatusResponse,
   );
 }
 
 export function revokeSecret(id: string, revokeKey: string): Promise<RevokeSecretResult> {
   const request: RevokeSecretRequestDto = { revokeKey };
   return requestSecretApi(
-    createSecretPath(id, 'revocations'),
+    `${createSecretPath(id)}/revocations`,
     createJsonPostInit(request),
     readRevokeSecretResponse,
   );
