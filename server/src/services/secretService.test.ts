@@ -1,4 +1,6 @@
+import { createHash } from 'node:crypto';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import type { CreateSecretRequestDto } from '../../../shared/src/secretDto.js';
 import type { EncryptionService } from '../types/encryption.js';
 import type {
   EncryptedPayload,
@@ -16,12 +18,24 @@ const ALLOWED_IP = '203.0.113.7';
 const OTHER_IP = '198.51.100.23';
 const EXPIRES_IN_MINUTES = 60;
 const EXPIRES_AT = new Date('2026-12-09T13:00:00.000Z');
+const REVOKE_KEY = 'test-revoke-key';
+
+const CREATE_REQUEST: CreateSecretRequestDto = {
+  content: PLAINTEXT,
+  maxViews: 3,
+  expiresInMinutes: EXPIRES_IN_MINUTES,
+  allowedIp: ALLOWED_IP,
+};
 
 const ENCRYPTED_PAYLOAD: EncryptedPayload = {
   encryptedPayload: Buffer.from('ciphertext'),
   iv: Buffer.alloc(12),
   authTag: Buffer.alloc(16),
 };
+
+function hashWithSha256(value: string): Buffer {
+  return createHash('sha256').update(value).digest();
+}
 
 function buildSecret(overrides: Partial<Secret> = {}): Secret {
   return {
@@ -72,12 +86,7 @@ describe('secretService', () => {
     it('stores the encrypted content with the view limit, expiry and IP lock', async () => {
       secretRepository.createSecret.mockResolvedValue(buildSecret({ allowedIp: ALLOWED_IP }));
 
-      const createdSecret = await secretService.createSecret({
-        content: PLAINTEXT,
-        maxViews: 3,
-        expiresInMinutes: EXPIRES_IN_MINUTES,
-        allowedIp: ALLOWED_IP,
-      });
+      const createdSecret = await secretService.createSecret(CREATE_REQUEST);
 
       expect(encryptionService.encrypt).toHaveBeenCalledWith(PLAINTEXT);
       expect(secretRepository.createSecret).toHaveBeenCalledWith({
@@ -93,6 +102,24 @@ describe('secretService', () => {
         expiresAt: EXPIRES_AT,
         revokeKey: expect.any(String),
       });
+    });
+
+    it('stores only the hash of the revoke key it returns', async () => {
+      secretRepository.createSecret.mockResolvedValue(buildSecret());
+
+      const { revokeKey } = await secretService.createSecret(CREATE_REQUEST);
+
+      const [{ revokeKeyHash }] = secretRepository.createSecret.mock.calls[0];
+      expect(revokeKeyHash).toEqual(hashWithSha256(revokeKey));
+    });
+
+    it('creates a different revoke key for each secret', async () => {
+      secretRepository.createSecret.mockResolvedValue(buildSecret());
+
+      const firstSecret = await secretService.createSecret(CREATE_REQUEST);
+      const secondSecret = await secretService.createSecret(CREATE_REQUEST);
+
+      expect(firstSecret.revokeKey).not.toBe(secondSecret.revokeKey);
     });
   });
 
@@ -189,6 +216,28 @@ describe('secretService', () => {
 
       expect(result).toEqual({ status: 'viewed', content: PLAINTEXT, remainingViews: 0 });
       expect(secretRepository.deleteSecret).toHaveBeenCalledWith(SECRET_ID);
+    });
+  });
+
+  describe('revokeSecret', () => {
+    it('revokes the secret by the hash of the revoke key, not the key itself', async () => {
+      secretRepository.revokeSecret.mockResolvedValue(true);
+
+      const isRevoked = await secretService.revokeSecret(SECRET_ID, REVOKE_KEY);
+
+      expect(isRevoked).toBe(true);
+      expect(secretRepository.revokeSecret).toHaveBeenCalledWith(
+        SECRET_ID,
+        hashWithSha256(REVOKE_KEY),
+      );
+    });
+
+    it('returns false when no available secret matches the id and revoke key', async () => {
+      secretRepository.revokeSecret.mockResolvedValue(false);
+
+      const isRevoked = await secretService.revokeSecret(SECRET_ID, REVOKE_KEY);
+
+      expect(isRevoked).toBe(false);
     });
   });
 

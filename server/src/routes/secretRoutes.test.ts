@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { once } from 'node:events';
 import type { Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
@@ -6,6 +7,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type {
   CreateSecretRequestDto,
   CreateSecretResponseDto,
+  RevokeSecretRequestDto,
   ViewSecretResponseDto,
 } from '../../../shared/src/secretDto.js';
 import { createApp } from '../app.js';
@@ -83,6 +85,31 @@ describe('secret routes', () => {
 
   function viewSecret(id: string): Promise<Response> {
     return fetch(`${baseUrl}/${id}/views`, { method: 'POST' });
+  }
+
+  function revokeSecret(id: string, body: Partial<RevokeSecretRequestDto>): Promise<Response> {
+    return fetch(`${baseUrl}/${id}/revocations`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+  }
+
+  async function findRevocationState(id: string) {
+    const { rows } = await pool.query<{
+      revokeKeyHash: Buffer;
+      isRevoked: boolean;
+      hasPayload: boolean;
+    }>(
+      `SELECT
+         revoke_key_hash AS "revokeKeyHash",
+         revoked_at IS NOT NULL AS "isRevoked",
+         EXISTS (SELECT 1 FROM secret_payloads WHERE secret_id = secrets.id) AS "hasPayload"
+       FROM secrets
+       WHERE id = $1`,
+      [id],
+    );
+    return rows[0];
   }
 
   describe('POST /api/secrets', () => {
@@ -178,6 +205,48 @@ describe('secret routes', () => {
       ['an unknown UUID', UNKNOWN_SECRET_ID],
     ])('returns 404 for %s', async (_label, id) => {
       const response = await viewSecret(id);
+
+      expect(response.status).toBe(404);
+    });
+  });
+
+  describe('POST /api/secrets/:id/revocations', () => {
+    it('stores only the hash of the revoke key returned on creation', async () => {
+      const { id, revokeKey } = await createSecret();
+
+      const { revokeKeyHash } = await findRevocationState(id);
+
+      expect(revokeKeyHash).toEqual(createHash('sha256').update(revokeKey).digest());
+    });
+
+    it('revokes the secret, deletes its content and blocks further views', async () => {
+      const { id, revokeKey } = await createSecret({ maxViews: 2 });
+
+      const response = await revokeSecret(id, { revokeKey });
+
+      expect(response.status).toBe(204);
+      expect(await findRevocationState(id)).toMatchObject({ isRevoked: true, hasPayload: false });
+      expect((await viewSecret(id)).status).toBe(404);
+      expect((await revokeSecret(id, { revokeKey })).status).toBe(404);
+    });
+
+    it('returns 404 and keeps the secret when the revoke key is wrong', async () => {
+      const { id } = await createSecret();
+
+      const response = await revokeSecret(id, { revokeKey: 'wrong-revoke-key' });
+
+      expect(response.status).toBe(404);
+      expect(await findRevocationState(id)).toMatchObject({ isRevoked: false, hasPayload: true });
+    });
+
+    it('returns 400 when the revoke key is missing', async () => {
+      const response = await revokeSecret(UNKNOWN_SECRET_ID, {});
+
+      expect(response.status).toBe(400);
+    });
+
+    it('returns 404 for an id that is not a UUID', async () => {
+      const response = await revokeSecret('not-a-uuid', { revokeKey: 'any-revoke-key' });
 
       expect(response.status).toBe(404);
     });
