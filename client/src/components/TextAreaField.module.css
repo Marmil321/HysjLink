@@ -1,21 +1,7 @@
-.field {
-  composes: field from './InputField.module.css';
-}
-
-.label {
-  composes: label from './InputField.module.css';
-}
-
 .textArea {
-  composes: input from './InputField.module.css';
   resize: vertical;
 }
 
-.invalid {
-  composes: invalid from './InputField.module.css';
-}
-
 .hint {
-  composes: hint from './InputField.module.css';
   align-self: flex-end;
 }

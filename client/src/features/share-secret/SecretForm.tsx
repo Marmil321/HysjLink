@@ -13,6 +13,7 @@ import { Button } from '../../components/Button';
 import { ErrorField } from '../../components/ErrorField';
 import { InputField } from '../../components/InputField';
 import { NumberStepper } from '../../components/NumberStepper';
+import { SelectField } from '../../components/SelectField';
 import { TextAreaField } from '../../components/TextAreaField';
 import { Toggle } from '../../components/Toggle';
 import { createSecret } from '../../utils/secretApi';
@@ -54,7 +55,6 @@ function formatContentSize(content: string): string {
 
 export function SecretForm({ onCreate }: SecretFormProps) {
   const expiryName = useId();
-  const expiryUnitId = useId();
   const [content, setContent] = useState('');
   const [maxViews, setMaxViews] = useState(MIN_VIEW_LIMIT);
   const [expiry, setExpiry] = useState<ExpiryChoice>(DEFAULT_EXPIRY);
@@ -163,23 +163,17 @@ export function SecretForm({ onCreate }: SecretFormProps) {
                 value={customExpiryAmount}
                 onChange={(event) => setCustomExpiryAmount(event.target.value)}
               />
-              <div className={styles.unitField}>
-                <label htmlFor={expiryUnitId} className={styles.unitLabel}>
-                  Unit
-                </label>
-                <select
-                  id={expiryUnitId}
-                  className={styles.unitSelect}
-                  value={customExpiryUnit}
-                  onChange={(event) => setCustomExpiryUnit(event.target.value as ExpiryUnit)}
-                >
-                  {EXPIRY_UNITS.map((unit) => (
-                    <option key={unit} value={unit}>
-                      {unit}
-                    </option>
-                  ))}
-                </select>
-              </div>
+              <SelectField
+                label="Unit"
+                value={customExpiryUnit}
+                onChange={(event) => setCustomExpiryUnit(event.target.value as ExpiryUnit)}
+              >
+                {EXPIRY_UNITS.map((unit) => (
+                  <option key={unit} value={unit}>
+                    {unit}
+                  </option>
+                ))}
+              </SelectField>
             </div>
           )}
         </fieldset>

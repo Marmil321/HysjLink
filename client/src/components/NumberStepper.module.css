@@ -1,9 +1,9 @@
 .field {
-  composes: field from './InputField.module.css';
+  composes: field from './Field.module.css';
 }
 
 .label {
-  composes: label from './InputField.module.css';
+  composes: label from './Field.module.css';
 }
 
 .row {

@@ -4,7 +4,7 @@
 }
 
 .value {
-  composes: input from './InputField.module.css';
+  composes: control from './Field.module.css';
   composes: monoText from './MonoText.module.css';
   flex: 1;
   min-width: 0;
