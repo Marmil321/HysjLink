@@ -1,9 +1,8 @@
 import { useRef } from 'react';
 import type { ViewSecretResponseDto } from '../../../../shared/src/secretDto';
-import { Button } from '../../components/Button';
+import { CopyButton } from '../../components/CopyButton';
 import { Notice } from '../../components/Notice';
 import { TextAreaField } from '../../components/TextAreaField';
-import { useCopyToClipboard } from '../../hooks/useCopyToClipboard';
 import styles from './RevealedSecret.module.css';
 
 const MIN_ROWS = 3;
@@ -28,7 +27,6 @@ function describeRemainingViews(remainingViews: number): string {
 
 export function RevealedSecret({ secret }: RevealedSecretProps) {
   const textAreaRef = useRef<HTMLTextAreaElement>(null);
-  const { isCopied, copy } = useCopyToClipboard(() => textAreaRef.current?.select());
 
   return (
     <div className={styles.revealedSecret}>
@@ -42,12 +40,14 @@ export function RevealedSecret({ secret }: RevealedSecretProps) {
         readOnly
         onFocus={(event) => event.target.select()}
       />
-      <Button variant="primary" className={styles.copyButton} onClick={() => copy(secret.content)}>
-        {isCopied ? 'Copied' : 'Copy secret'}
-      </Button>
-      <span className={styles.announcement} aria-live="polite">
-        {isCopied ? 'Secret copied' : ''}
-      </span>
+      <CopyButton
+        text={secret.content}
+        label="Secret"
+        idleText="Copy secret"
+        variant="primary"
+        className={styles.copyButton}
+        onCopyFailed={() => textAreaRef.current?.select()}
+      />
       <p className={styles.remainingViews}>{describeRemainingViews(secret.remainingViews)}</p>
       <Notice>
         Save it somewhere safe, like a password manager. Don’t paste it back into chat.

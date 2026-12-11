@@ -1,6 +1,6 @@
 import { useRef } from 'react';
-import { useCopyToClipboard } from '../hooks/useCopyToClipboard';
-import { Button, type ButtonVariant } from './Button';
+import type { ButtonVariant } from './Button';
+import { CopyButton } from './CopyButton';
 import styles from './CopyField.module.css';
 
 type CopyFieldProps = {
@@ -17,7 +17,6 @@ export function CopyField({
   buttonVariant = 'secondary',
 }: CopyFieldProps) {
   const inputRef = useRef<HTMLInputElement>(null);
-  const { isCopied, copy } = useCopyToClipboard(() => inputRef.current?.select());
 
   return (
     <div className={styles.copyField}>
@@ -29,12 +28,13 @@ export function CopyField({
         readOnly
         onFocus={(event) => event.target.select()}
       />
-      <Button variant={buttonVariant} onClick={() => copy(value)}>
-        {isCopied ? 'Copied' : copyText}
-      </Button>
-      <span className={styles.announcement} aria-live="polite">
-        {isCopied ? `${label} copied` : ''}
-      </span>
+      <CopyButton
+        text={value}
+        label={label}
+        idleText={copyText}
+        variant={buttonVariant}
+        onCopyFailed={() => inputRef.current?.select()}
+      />
     </div>
   );
 }
