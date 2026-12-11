@@ -8,6 +8,7 @@ import type {
   SecretStatus,
   ViewSecretResult,
 } from '../types/secret.js';
+import { describeError } from '../utils/describeError.js';
 import { isSameIpAddress } from '../utils/ipAddress.js';
 import { generateRevokeKey, hashRevokeKey } from '../utils/revokeKey.js';
 
@@ -28,7 +29,7 @@ async function tryDeleteSecret(secretRepository: SecretRepository, id: string): 
     await secretRepository.deleteSecret(id);
     return true;
   } catch (error) {
-    console.error('Secret deletion failed', error);
+    console.error('Secret deletion failed:', describeError(error));
     return false;
   }
 }
