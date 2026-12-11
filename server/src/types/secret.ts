@@ -18,14 +18,18 @@ export interface EncryptedPayload {
 
 export type SecretWithPayload = Secret & EncryptedPayload;
 
-export type NewSecret = Pick<Secret, 'maxViews' | 'expiresAt' | 'allowedIp'> & EncryptedPayload;
+export type NewSecret = Pick<
+  CreateSecretRequestDto,
+  'maxViews' | 'expiresInMinutes' | 'allowedIp'
+> &
+  EncryptedPayload;
 
 export interface SecretRepository {
   createSecret(newSecret: NewSecret): Promise<Secret>;
-  findSecretById(id: string): Promise<Secret | null>;
+  findAvailableSecretById(id: string): Promise<Secret | null>;
   consumeView(id: string): Promise<SecretWithPayload | null>;
   deleteSecret(id: string): Promise<void>;
-  deleteExpiredSecrets(): Promise<number>;
+  deleteUnavailableSecrets(): Promise<number>;
 }
 
 export type CreatedSecret = Pick<Secret, 'id' | 'maxViews' | 'expiresAt'>;
@@ -38,7 +42,7 @@ export type ViewSecretResult =
 export interface SecretService {
   createSecret(input: CreateSecretRequestDto): Promise<CreatedSecret>;
   viewSecret(id: string, requesterIp: string): Promise<ViewSecretResult>;
-  deleteExpiredSecrets(): Promise<number>;
+  deleteUnavailableSecrets(): Promise<number>;
 }
 
 export interface SecretController {

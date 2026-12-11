@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { EncryptionService } from '../types/encryption.js';
 import type {
   EncryptedPayload,
@@ -9,14 +9,13 @@ import type {
 } from '../types/secret.js';
 import { createSecretService } from './secretService.js';
 
-const MILLISECONDS_PER_MINUTE = 60_000;
 const NOW = new Date('2026-12-09T12:00:00.000Z');
 const SECRET_ID = '3f8b1c2e-6d4a-4b7e-9c1f-2a5d8e7b6c40';
 const PLAINTEXT = 'sk-test-api-key';
 const ALLOWED_IP = '203.0.113.7';
 const OTHER_IP = '198.51.100.23';
 const EXPIRES_IN_MINUTES = 60;
-const EXPECTED_EXPIRES_AT = new Date(NOW.getTime() + EXPIRES_IN_MINUTES * MILLISECONDS_PER_MINUTE);
+const EXPIRES_AT = new Date('2026-12-09T13:00:00.000Z');
 
 const ENCRYPTED_PAYLOAD: EncryptedPayload = {
   encryptedPayload: Buffer.from('ciphertext'),
@@ -29,7 +28,7 @@ function buildSecret(overrides: Partial<Secret> = {}): Secret {
     id: SECRET_ID,
     maxViews: 3,
     viewCount: 0,
-    expiresAt: EXPECTED_EXPIRES_AT,
+    expiresAt: EXPIRES_AT,
     allowedIp: null,
     createdAt: NOW,
     ...overrides,
@@ -43,10 +42,10 @@ function buildConsumedSecret(overrides: Partial<Secret> = {}): SecretWithPayload
 function createFakeSecretRepository() {
   return {
     createSecret: vi.fn<SecretRepository['createSecret']>(),
-    findSecretById: vi.fn<SecretRepository['findSecretById']>(),
+    findAvailableSecretById: vi.fn<SecretRepository['findAvailableSecretById']>(),
     consumeView: vi.fn<SecretRepository['consumeView']>(),
     deleteSecret: vi.fn<SecretRepository['deleteSecret']>(),
-    deleteExpiredSecrets: vi.fn<SecretRepository['deleteExpiredSecrets']>(),
+    deleteUnavailableSecrets: vi.fn<SecretRepository['deleteUnavailableSecrets']>(),
   } satisfies SecretRepository;
 }
 
@@ -63,15 +62,9 @@ describe('secretService', () => {
   let secretService: SecretService;
 
   beforeEach(() => {
-    vi.useFakeTimers();
-    vi.setSystemTime(NOW);
     secretRepository = createFakeSecretRepository();
     encryptionService = createFakeEncryptionService();
     secretService = createSecretService({ secretRepository, encryptionService });
-  });
-
-  afterEach(() => {
-    vi.useRealTimers();
   });
 
   describe('createSecret', () => {
@@ -88,21 +81,21 @@ describe('secretService', () => {
       expect(encryptionService.encrypt).toHaveBeenCalledWith(PLAINTEXT);
       expect(secretRepository.createSecret).toHaveBeenCalledWith({
         maxViews: 3,
-        expiresAt: EXPECTED_EXPIRES_AT,
+        expiresInMinutes: EXPIRES_IN_MINUTES,
         allowedIp: ALLOWED_IP,
         ...ENCRYPTED_PAYLOAD,
       });
       expect(createdSecret).toEqual({
         id: SECRET_ID,
         maxViews: 3,
-        expiresAt: EXPECTED_EXPIRES_AT,
+        expiresAt: EXPIRES_AT,
       });
     });
   });
 
   describe('viewSecret', () => {
-    it('returns unavailable when the secret does not exist', async () => {
-      secretRepository.findSecretById.mockResolvedValue(null);
+    it('returns unavailable when the secret is missing, expired or out of views', async () => {
+      secretRepository.findAvailableSecretById.mockResolvedValue(null);
 
       const result = await secretService.viewSecret(SECRET_ID, OTHER_IP);
 
@@ -111,7 +104,9 @@ describe('secretService', () => {
     });
 
     it('returns forbidden without using a view when the IP does not match', async () => {
-      secretRepository.findSecretById.mockResolvedValue(buildSecret({ allowedIp: ALLOWED_IP }));
+      secretRepository.findAvailableSecretById.mockResolvedValue(
+        buildSecret({ allowedIp: ALLOWED_IP }),
+      );
 
       const result = await secretService.viewSecret(SECRET_ID, OTHER_IP);
 
@@ -119,19 +114,10 @@ describe('secretService', () => {
       expect(secretRepository.consumeView).not.toHaveBeenCalled();
     });
 
-    it('returns unavailable instead of forbidden when an IP-locked secret has expired', async () => {
-      secretRepository.findSecretById.mockResolvedValue(
-        buildSecret({ allowedIp: ALLOWED_IP, expiresAt: NOW }),
-      );
-
-      const result = await secretService.viewSecret(SECRET_ID, OTHER_IP);
-
-      expect(result).toEqual({ status: 'unavailable' });
-      expect(secretRepository.consumeView).not.toHaveBeenCalled();
-    });
-
     it('returns forbidden when the requester IP is missing', async () => {
-      secretRepository.findSecretById.mockResolvedValue(buildSecret({ allowedIp: ALLOWED_IP }));
+      secretRepository.findAvailableSecretById.mockResolvedValue(
+        buildSecret({ allowedIp: ALLOWED_IP }),
+      );
 
       const result = await secretService.viewSecret(SECRET_ID, '');
 
@@ -143,7 +129,9 @@ describe('secretService', () => {
       ['an IPv4 address', ALLOWED_IP],
       ['an IPv4-mapped IPv6 address', `::ffff:${ALLOWED_IP}`],
     ])('allows the locked IP when it arrives as %s', async (_label, requesterIp) => {
-      secretRepository.findSecretById.mockResolvedValue(buildSecret({ allowedIp: ALLOWED_IP }));
+      secretRepository.findAvailableSecretById.mockResolvedValue(
+        buildSecret({ allowedIp: ALLOWED_IP }),
+      );
       secretRepository.consumeView.mockResolvedValue(
         buildConsumedSecret({ allowedIp: ALLOWED_IP }),
       );
@@ -154,7 +142,7 @@ describe('secretService', () => {
     });
 
     it('returns unavailable when the secret is expired or out of views', async () => {
-      secretRepository.findSecretById.mockResolvedValue(buildSecret());
+      secretRepository.findAvailableSecretById.mockResolvedValue(buildSecret());
       secretRepository.consumeView.mockResolvedValue(null);
 
       const result = await secretService.viewSecret(SECRET_ID, OTHER_IP);
@@ -165,7 +153,7 @@ describe('secretService', () => {
 
     it('decrypts the content and keeps the secret while views remain', async () => {
       const consumedSecret = buildConsumedSecret({ maxViews: 3, viewCount: 1 });
-      secretRepository.findSecretById.mockResolvedValue(buildSecret());
+      secretRepository.findAvailableSecretById.mockResolvedValue(buildSecret());
       secretRepository.consumeView.mockResolvedValue(consumedSecret);
 
       const result = await secretService.viewSecret(SECRET_ID, OTHER_IP);
@@ -176,7 +164,7 @@ describe('secretService', () => {
     });
 
     it('deletes the secret after its last view', async () => {
-      secretRepository.findSecretById.mockResolvedValue(buildSecret({ maxViews: 1 }));
+      secretRepository.findAvailableSecretById.mockResolvedValue(buildSecret({ maxViews: 1 }));
       secretRepository.consumeView.mockResolvedValue(
         buildConsumedSecret({ maxViews: 1, viewCount: 1 }),
       );
@@ -188,7 +176,7 @@ describe('secretService', () => {
     });
 
     it('still returns the content when deleting after the last view fails', async () => {
-      secretRepository.findSecretById.mockResolvedValue(buildSecret({ maxViews: 1 }));
+      secretRepository.findAvailableSecretById.mockResolvedValue(buildSecret({ maxViews: 1 }));
       secretRepository.consumeView.mockResolvedValue(
         buildConsumedSecret({ maxViews: 1, viewCount: 1 }),
       );
@@ -201,11 +189,11 @@ describe('secretService', () => {
     });
   });
 
-  describe('deleteExpiredSecrets', () => {
-    it('returns how many expired secrets were deleted', async () => {
-      secretRepository.deleteExpiredSecrets.mockResolvedValue(2);
+  describe('deleteUnavailableSecrets', () => {
+    it('returns how many unavailable secrets were deleted', async () => {
+      secretRepository.deleteUnavailableSecrets.mockResolvedValue(2);
 
-      const deletedCount = await secretService.deleteExpiredSecrets();
+      const deletedCount = await secretService.deleteUnavailableSecrets();
 
       expect(deletedCount).toBe(2);
     });

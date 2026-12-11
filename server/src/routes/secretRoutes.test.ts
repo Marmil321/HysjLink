@@ -134,8 +134,11 @@ describe('secret routes', () => {
       expect(rowCount).toBe(0);
     });
 
-    it('returns 404 for an expired secret', async () => {
-      const { id } = await createSecret();
+    it.each([
+      ['an expired secret', null],
+      ['an expired secret locked to another IP', OTHER_IP],
+    ])('returns 404 for %s', async (_label, allowedIp) => {
+      const { id } = await createSecret({ allowedIp });
       await pool.query(
         `UPDATE secrets
          SET created_at = now() - interval '2 hours', expires_at = now() - interval '1 hour'

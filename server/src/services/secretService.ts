@@ -3,13 +3,11 @@ import type { CreateSecretRequestDto } from '../../../shared/src/secretDto.js';
 import type { EncryptionService } from '../types/encryption.js';
 import type {
   CreatedSecret,
-  Secret,
   SecretRepository,
   SecretService,
   ViewSecretResult,
 } from '../types/secret.js';
 
-const MILLISECONDS_PER_MINUTE = 60_000;
 const UNAVAILABLE_RESULT: ViewSecretResult = { status: 'unavailable' };
 const FORBIDDEN_RESULT: ViewSecretResult = { status: 'forbidden' };
 
@@ -31,10 +29,6 @@ function isSameIpAddress(expectedIp: string, actualIp: string): boolean {
   return expectedAddress.check(actualIp, getIpFamily(actualIp));
 }
 
-function isExpired(secret: Secret): boolean {
-  return secret.expiresAt.getTime() <= Date.now();
-}
-
 async function tryDeleteSecret(secretRepository: SecretRepository, id: string): Promise<boolean> {
   try {
     await secretRepository.deleteSecret(id);
@@ -52,10 +46,9 @@ export function createSecretService({
   return {
     async createSecret(input: CreateSecretRequestDto): Promise<CreatedSecret> {
       const { content, maxViews, expiresInMinutes, allowedIp } = input;
-      const expiresAt = new Date(Date.now() + expiresInMinutes * MILLISECONDS_PER_MINUTE);
-      const { id } = await secretRepository.createSecret({
+      const { id, expiresAt } = await secretRepository.createSecret({
         maxViews,
-        expiresAt,
+        expiresInMinutes,
         allowedIp,
         ...encryptionService.encrypt(content),
       });
@@ -63,8 +56,8 @@ export function createSecretService({
     },
 
     async viewSecret(id: string, requesterIp: string): Promise<ViewSecretResult> {
-      const secret = await secretRepository.findSecretById(id);
-      if (!secret || isExpired(secret)) {
+      const secret = await secretRepository.findAvailableSecretById(id);
+      if (!secret) {
         return UNAVAILABLE_RESULT;
       }
       if (secret.allowedIp && !isSameIpAddress(secret.allowedIp, requesterIp)) {
@@ -84,8 +77,8 @@ export function createSecretService({
       return { status: 'viewed', content, remainingViews };
     },
 
-    deleteExpiredSecrets(): Promise<number> {
-      return secretRepository.deleteExpiredSecrets();
+    deleteUnavailableSecrets(): Promise<number> {
+      return secretRepository.deleteUnavailableSecrets();
     },
   };
 }
