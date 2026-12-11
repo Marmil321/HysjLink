@@ -18,6 +18,10 @@ function getClientErrorStatus(error: unknown): number | null {
 
 export function createErrorMiddleware(): ErrorRequestHandler {
   return (error, _req, res, _next) => {
-    res.sendStatus(getClientErrorStatus(error) ?? INTERNAL_SERVER_ERROR_STATUS);
+    const clientErrorStatus = getClientErrorStatus(error);
+    if (clientErrorStatus === null) {
+      console.error(error);
+    }
+    res.sendStatus(clientErrorStatus ?? INTERNAL_SERVER_ERROR_STATUS);
   };
 }

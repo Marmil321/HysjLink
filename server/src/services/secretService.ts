@@ -39,7 +39,8 @@ async function tryDeleteSecret(secretRepository: SecretRepository, id: string): 
   try {
     await secretRepository.deleteSecret(id);
     return true;
-  } catch {
+  } catch (error) {
+    console.error('Secret deletion failed', error);
     return false;
   }
 }

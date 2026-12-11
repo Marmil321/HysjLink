@@ -6,8 +6,8 @@ export function startExpiredSecretCleanupJob(secretService: SecretService): Node
   async function deleteExpiredSecrets() {
     try {
       await secretService.deleteExpiredSecrets();
-    } catch {
-      console.error('Expired secret cleanup failed');
+    } catch (error) {
+      console.error('Expired secret cleanup failed', error);
     }
   }
 
