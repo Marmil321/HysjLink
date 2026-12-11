@@ -18,14 +18,23 @@ type SecretLinkCardProps = {
   onReset: () => void;
 };
 
+function createAbsoluteUrl(path: string, hash = ''): string {
+  const url = new URL(path, window.location.origin);
+  url.hash = hash;
+  return url.href;
+}
+
 function describeViews(maxViews: number): string {
   return maxViews === 1 ? 'once' : `${maxViews} times`;
 }
 
 export function SecretLinkCard({ secret, onReset }: SecretLinkCardProps) {
   const headingRef = useRef<HTMLHeadingElement>(null);
-  const secretPath = generatePath(ROUTE_PATHS.viewSecret, { id: secret.id });
-  const secretUrl = new URL(secretPath, window.location.origin).href;
+  const secretUrl = createAbsoluteUrl(generatePath(ROUTE_PATHS.viewSecret, { id: secret.id }));
+  const revokeUrl = createAbsoluteUrl(
+    generatePath(ROUTE_PATHS.revokeSecret, { id: secret.id }),
+    secret.revokeKey,
+  );
   const expiresAt = EXPIRY_FORMAT.format(new Date(secret.expiresAt));
 
   useEffect(() => {
@@ -43,6 +52,7 @@ export function SecretLinkCard({ secret, onReset }: SecretLinkCardProps) {
       <p className={styles.summary}>
         It can be opened {describeViews(secret.maxViews)} and expires {expiresAt}.
       </p>
+      <CopyField label="Revoke link" value={revokeUrl} copyText="Copy revoke link" />
       <Notice>Copy the link now. It will not be shown again.</Notice>
       <Button className={styles.resetButton} onClick={onReset}>
         Share another secret

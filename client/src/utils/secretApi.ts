@@ -2,6 +2,7 @@ import type {
   CreateSecretErrors,
   CreateSecretRequestDto,
   CreateSecretResponseDto,
+  RevokeSecretRequestDto,
   ViewSecretResponseDto,
 } from '../../../shared/src/secretDto';
 
@@ -11,6 +12,8 @@ const FORBIDDEN_STATUS = 403;
 const NOT_FOUND_STATUS = 404;
 const TOO_MANY_REQUESTS_STATUS = 429;
 const UNEXPECTED_ERROR_MESSAGE = 'Something went wrong. Try again.';
+const REVOKE_NOT_FOUND_MESSAGE =
+  'This revoke link is not valid, or the secret has already been revoked, opened or has expired.';
 
 const FAILURE_MESSAGES_BY_STATUS: Partial<Record<number, string>> = {
   [FORBIDDEN_STATUS]: 'This secret can only be opened from a different IP address.',
@@ -26,6 +29,20 @@ export type CreateSecretResult =
   | FailedResult;
 
 export type ViewSecretResult = { status: 'viewed'; secret: ViewSecretResponseDto } | FailedResult;
+
+export type RevokeSecretResult = { status: 'revoked' } | FailedResult;
+
+function createSecretPath(id: string, action: string): string {
+  return `${SECRETS_ENDPOINT}/${encodeURIComponent(id)}/${action}`;
+}
+
+function createJsonPostInit(body: unknown): RequestInit {
+  return {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  };
+}
 
 function createFailedResult(response: Response): FailedResult {
   const message = FAILURE_MESSAGES_BY_STATUS[response.status] ?? UNEXPECTED_ERROR_MESSAGE;
@@ -65,22 +82,33 @@ async function readViewSecretResponse(response: Response): Promise<ViewSecretRes
   return createFailedResult(response);
 }
 
+async function readRevokeSecretResponse(response: Response): Promise<RevokeSecretResult> {
+  if (response.ok) {
+    return { status: 'revoked' };
+  }
+  if (response.status === NOT_FOUND_STATUS) {
+    return { status: 'failed', message: REVOKE_NOT_FOUND_MESSAGE };
+  }
+  return createFailedResult(response);
+}
+
 export function createSecret(request: CreateSecretRequestDto): Promise<CreateSecretResult> {
-  return requestSecretApi(
-    SECRETS_ENDPOINT,
-    {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(request),
-    },
-    readCreateSecretResponse,
-  );
+  return requestSecretApi(SECRETS_ENDPOINT, createJsonPostInit(request), readCreateSecretResponse);
 }
 
 export function viewSecret(id: string): Promise<ViewSecretResult> {
   return requestSecretApi(
-    `${SECRETS_ENDPOINT}/${encodeURIComponent(id)}/views`,
+    createSecretPath(id, 'views'),
     { method: 'POST', cache: 'no-store' },
     readViewSecretResponse,
+  );
+}
+
+export function revokeSecret(id: string, revokeKey: string): Promise<RevokeSecretResult> {
+  const request: RevokeSecretRequestDto = { revokeKey };
+  return requestSecretApi(
+    createSecretPath(id, 'revocations'),
+    createJsonPostInit(request),
+    readRevokeSecretResponse,
   );
 }
