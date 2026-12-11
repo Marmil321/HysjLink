@@ -1,4 +1,3 @@
-import { BlockList, isIP } from 'node:net';
 import type { CreateSecretRequestDto } from '../../../shared/src/secretDto.js';
 import type { EncryptionService } from '../types/encryption.js';
 import type {
@@ -7,6 +6,8 @@ import type {
   SecretService,
   ViewSecretResult,
 } from '../types/secret.js';
+import { isSameIpAddress } from '../utils/ipAddress.js';
+import { generateRevokeKey, hashRevokeKey } from '../utils/revokeKey.js';
 
 const UNAVAILABLE_RESULT: ViewSecretResult = { status: 'unavailable' };
 const FORBIDDEN_RESULT: ViewSecretResult = { status: 'forbidden' };
@@ -14,19 +15,6 @@ const FORBIDDEN_RESULT: ViewSecretResult = { status: 'forbidden' };
 interface SecretServiceDependencies {
   secretRepository: SecretRepository;
   encryptionService: EncryptionService;
-}
-
-function getIpFamily(ip: string) {
-  return isIP(ip) === 4 ? 'ipv4' : 'ipv6';
-}
-
-function isSameIpAddress(expectedIp: string, actualIp: string): boolean {
-  if (!isIP(expectedIp) || !isIP(actualIp)) {
-    return false;
-  }
-  const expectedAddress = new BlockList();
-  expectedAddress.addAddress(expectedIp, getIpFamily(expectedIp));
-  return expectedAddress.check(actualIp, getIpFamily(actualIp));
 }
 
 async function tryDeleteSecret(secretRepository: SecretRepository, id: string): Promise<boolean> {
@@ -46,13 +34,15 @@ export function createSecretService({
   return {
     async createSecret(input: CreateSecretRequestDto): Promise<CreatedSecret> {
       const { content, maxViews, expiresInMinutes, allowedIp } = input;
+      const revokeKey = generateRevokeKey();
       const { id, expiresAt } = await secretRepository.createSecret({
         maxViews,
         expiresInMinutes,
         allowedIp,
+        revokeKeyHash: hashRevokeKey(revokeKey),
         ...encryptionService.encrypt(content),
       });
-      return { id, maxViews, expiresAt };
+      return { id, maxViews, expiresAt, revokeKey };
     },
 
     async viewSecret(id: string, requesterIp: string): Promise<ViewSecretResult> {
@@ -75,6 +65,10 @@ export function createSecretService({
         await tryDeleteSecret(secretRepository, id);
       }
       return { status: 'viewed', content, remainingViews };
+    },
+
+    revokeSecret(id: string, revokeKey: string): Promise<boolean> {
+      return secretRepository.revokeSecret(id, hashRevokeKey(revokeKey));
     },
 
     deleteUnavailableSecrets(): Promise<number> {

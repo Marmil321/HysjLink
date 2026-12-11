@@ -9,6 +9,11 @@ export type CreateSecretResponseDto = {
   id: string;
   maxViews: number;
   expiresAt: string;
+  revokeKey: string;
+};
+
+export type RevokeSecretRequestDto = {
+  revokeKey: string;
 };
 
 export type ViewSecretResponseDto = {

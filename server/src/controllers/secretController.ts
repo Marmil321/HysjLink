@@ -1,5 +1,6 @@
 import type {
   CreateSecretResponseDto,
+  RevokeSecretRequestDto,
   ViewSecretResponseDto,
 } from '../../../shared/src/secretDto.js';
 import type { SecretController, SecretService } from '../types/secret.js';
@@ -16,11 +17,14 @@ export function createSecretController(secretService: SecretService): SecretCont
         return;
       }
 
-      const { id, maxViews, expiresAt } = await secretService.createSecret(validation.request);
+      const { id, maxViews, expiresAt, revokeKey } = await secretService.createSecret(
+        validation.request,
+      );
       const response: CreateSecretResponseDto = {
         id,
         maxViews,
         expiresAt: expiresAt.toISOString(),
+        revokeKey,
       };
       res.status(201).json(response);
     },
@@ -46,6 +50,22 @@ export function createSecretController(secretService: SecretService): SecretCont
       const { content, remainingViews } = result;
       const response: ViewSecretResponseDto = { content, remainingViews };
       res.json(response);
+    },
+
+    async revokeSecret(req, res) {
+      const { id } = req.params;
+      if (!UUID_PATTERN.test(id)) {
+        res.sendStatus(404);
+        return;
+      }
+      const { revokeKey }: Partial<RevokeSecretRequestDto> = req.body ?? {};
+      if (typeof revokeKey !== 'string') {
+        res.sendStatus(400);
+        return;
+      }
+
+      const isRevoked = await secretService.revokeSecret(id, revokeKey);
+      res.sendStatus(isRevoked ? 204 : 404);
     },
   };
 }

@@ -22,17 +22,18 @@ export type NewSecret = Pick<
   CreateSecretRequestDto,
   'maxViews' | 'expiresInMinutes' | 'allowedIp'
 > &
-  EncryptedPayload;
+  EncryptedPayload & { revokeKeyHash: Buffer };
 
 export interface SecretRepository {
   createSecret(newSecret: NewSecret): Promise<Secret>;
   findAvailableSecretById(id: string): Promise<Secret | null>;
   consumeView(id: string): Promise<SecretWithPayload | null>;
+  revokeSecret(id: string, revokeKeyHash: Buffer): Promise<boolean>;
   deleteSecret(id: string): Promise<void>;
   deleteUnavailableSecrets(): Promise<number>;
 }
 
-export type CreatedSecret = Pick<Secret, 'id' | 'maxViews' | 'expiresAt'>;
+export type CreatedSecret = Pick<Secret, 'id' | 'maxViews' | 'expiresAt'> & { revokeKey: string };
 
 export type ViewSecretResult =
   | { status: 'viewed'; content: string; remainingViews: number }
@@ -42,10 +43,12 @@ export type ViewSecretResult =
 export interface SecretService {
   createSecret(input: CreateSecretRequestDto): Promise<CreatedSecret>;
   viewSecret(id: string, requesterIp: string): Promise<ViewSecretResult>;
+  revokeSecret(id: string, revokeKey: string): Promise<boolean>;
   deleteUnavailableSecrets(): Promise<number>;
 }
 
 export interface SecretController {
   createSecret: RequestHandler;
   viewSecret: RequestHandler<{ id: string }>;
+  revokeSecret: RequestHandler<{ id: string }>;
 }
