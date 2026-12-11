@@ -9,7 +9,7 @@ import { createSecretRoutes } from './routes/secretRoutes.js';
 import { createEncryptionService } from './services/encryptionService.js';
 import { createSecretService } from './services/secretService.js';
 
-const { databaseUrl, encryptionKey, port } = loadServerConfig(process.env);
+const { databaseUrl, encryptionKey, port, trustedProxyHops } = loadServerConfig(process.env);
 
 const secretService = createSecretService({
   secretRepository: createSecretRepository(createPool(databaseUrl)),
@@ -21,7 +21,7 @@ const secretRoutes = createSecretRoutes(
   createRateLimitMiddleware(),
 );
 
-createApp(secretRoutes).listen(port, (error) => {
+createApp(secretRoutes, trustedProxyHops).listen(port, (error) => {
   if (error) {
     throw error;
   }

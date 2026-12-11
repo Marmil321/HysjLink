@@ -51,7 +51,7 @@ describe('secret routes', () => {
       createRateLimitMiddleware(),
     );
 
-    server = createApp(secretRoutes).listen(0, LOOPBACK_IP);
+    server = createApp(secretRoutes, 0).listen(0, LOOPBACK_IP);
     await once(server, 'listening');
     const { port } = server.address() as AddressInfo;
     baseUrl = `http://${LOOPBACK_IP}:${port}/api/secrets`;

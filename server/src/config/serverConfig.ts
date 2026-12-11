@@ -3,6 +3,7 @@ import type { ServerConfig } from '../types/serverConfig.js';
 const DEFAULT_PORT = 3000;
 const MIN_PORT = 1;
 const MAX_PORT = 65_535;
+const DEFAULT_TRUSTED_PROXY_HOPS = 0;
 const ENCRYPTION_KEY_PATTERN = /^[0-9a-f]{64}$/i;
 
 function readRequiredVariable(env: NodeJS.ProcessEnv, name: string): string {
@@ -31,10 +32,22 @@ function parsePort(value: string | undefined): number {
   return port;
 }
 
+function parseTrustedProxyHops(value: string | undefined): number {
+  if (value === undefined) {
+    return DEFAULT_TRUSTED_PROXY_HOPS;
+  }
+  const hops = Number(value);
+  if (!Number.isInteger(hops) || hops < 0) {
+    throw new Error('TRUSTED_PROXY_HOPS must be a whole number of 0 or more');
+  }
+  return hops;
+}
+
 export function loadServerConfig(env: NodeJS.ProcessEnv): ServerConfig {
   return {
     databaseUrl: readRequiredVariable(env, 'DATABASE_URL'),
     encryptionKey: parseEncryptionKey(readRequiredVariable(env, 'ENCRYPTION_KEY')),
     port: parsePort(env.PORT),
+    trustedProxyHops: parseTrustedProxyHops(env.TRUSTED_PROXY_HOPS),
   };
 }

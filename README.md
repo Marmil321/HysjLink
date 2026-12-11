@@ -44,11 +44,12 @@ Requires Node.js 22 and a running PostgreSQL server.
    cp .env.example .env
    ```
 
-   | Variable         | Description                                                    |
-   | ---------------- | -------------------------------------------------------------- |
-   | `DATABASE_URL`   | PostgreSQL connection string                                   |
-   | `ENCRYPTION_KEY` | 64 hex characters (32 bytes), e.g. from `openssl rand -hex 32` |
-   | `PORT`           | Port for the API (default `3000`)                              |
+   | Variable             | Description                                                                          |
+   | -------------------- | ------------------------------------------------------------------------------------ |
+   | `DATABASE_URL`       | PostgreSQL connection string                                                         |
+   | `ENCRYPTION_KEY`     | 64 hex characters (32 bytes), e.g. from `openssl rand -hex 32`                       |
+   | `PORT`               | Port for the API (default `3000`)                                                    |
+   | `TRUSTED_PROXY_HOPS` | Reverse proxies in front of the API whose `X-Forwarded-For` is trusted (default `0`) |
 
 3. Create the database and run the migrations:
 
