@@ -20,6 +20,7 @@ const CREATE_RESPONSE: CreateSecretResponseDto = {
   id: SECRET_ID,
   maxViews: 1,
   expiresAt: '2026-12-10T13:00:00.000Z',
+  revokeKey: 'test-revoke-key',
 };
 
 const VIEW_RESPONSE: ViewSecretResponseDto = {

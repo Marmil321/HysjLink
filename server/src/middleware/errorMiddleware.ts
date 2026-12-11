@@ -1,4 +1,5 @@
 import type { ErrorRequestHandler } from 'express';
+import { describeError } from '../utils/describeError.js';
 
 const MIN_CLIENT_ERROR_STATUS = 400;
 const MAX_CLIENT_ERROR_STATUS = 499;
@@ -20,7 +21,7 @@ export function createErrorMiddleware(): ErrorRequestHandler {
   return (error, _req, res, _next) => {
     const clientErrorStatus = getClientErrorStatus(error);
     if (clientErrorStatus === null) {
-      console.error(error);
+      console.error('Request failed:', describeError(error));
     }
     res.sendStatus(clientErrorStatus ?? INTERNAL_SERVER_ERROR_STATUS);
   };

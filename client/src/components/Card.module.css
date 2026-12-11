@@ -15,6 +15,11 @@
   background: var(--color-surface);
 }
 
+.danger {
+  background: var(--color-background);
+  border-color: var(--color-danger);
+}
+
 .heading {
   margin: 0;
   font-size: inherit;
