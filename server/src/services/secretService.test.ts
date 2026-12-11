@@ -186,6 +186,19 @@ describe('secretService', () => {
       expect(result).toEqual({ status: 'viewed', content: PLAINTEXT, remainingViews: 0 });
       expect(secretRepository.deleteSecret).toHaveBeenCalledWith(SECRET_ID);
     });
+
+    it('still returns the content when deleting after the last view fails', async () => {
+      secretRepository.findSecretById.mockResolvedValue(buildSecret({ maxViews: 1 }));
+      secretRepository.consumeView.mockResolvedValue(
+        buildConsumedSecret({ maxViews: 1, viewCount: 1 }),
+      );
+      secretRepository.deleteSecret.mockRejectedValue(new Error('connection lost'));
+
+      const result = await secretService.viewSecret(SECRET_ID, OTHER_IP);
+
+      expect(result).toEqual({ status: 'viewed', content: PLAINTEXT, remainingViews: 0 });
+      expect(secretRepository.deleteSecret).toHaveBeenCalledWith(SECRET_ID);
+    });
   });
 
   describe('deleteExpiredSecrets', () => {

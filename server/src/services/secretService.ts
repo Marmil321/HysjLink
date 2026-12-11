@@ -35,6 +35,15 @@ function isExpired(secret: Secret): boolean {
   return secret.expiresAt.getTime() <= Date.now();
 }
 
+async function tryDeleteSecret(secretRepository: SecretRepository, id: string): Promise<boolean> {
+  try {
+    await secretRepository.deleteSecret(id);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 export function createSecretService({
   secretRepository,
   encryptionService,
@@ -69,7 +78,7 @@ export function createSecretService({
       const content = encryptionService.decrypt(consumedSecret);
       const remainingViews = consumedSecret.maxViews - consumedSecret.viewCount;
       if (remainingViews === 0) {
-        await secretRepository.deleteSecret(id);
+        await tryDeleteSecret(secretRepository, id);
       }
       return { status: 'viewed', content, remainingViews };
     },
