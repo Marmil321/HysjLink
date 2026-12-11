@@ -95,8 +95,8 @@ describe('secretApi', () => {
 
       const result = await viewSecret(SECRET_ID);
 
-      expect(fetchMock).toHaveBeenCalledWith(`/api/secrets/${SECRET_ID}`, {
-        method: 'GET',
+      expect(fetchMock).toHaveBeenCalledWith(`/api/secrets/${SECRET_ID}/views`, {
+        method: 'POST',
         cache: 'no-store',
       });
       expect(result).toEqual({ status: 'viewed', secret: VIEW_RESPONSE });
@@ -107,7 +107,7 @@ describe('secretApi', () => {
 
       await viewSecret('../other');
 
-      expect(fetchMock).toHaveBeenCalledWith('/api/secrets/..%2Fother', expect.anything());
+      expect(fetchMock).toHaveBeenCalledWith('/api/secrets/..%2Fother/views', expect.anything());
     });
 
     it.each([

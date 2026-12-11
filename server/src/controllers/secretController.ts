@@ -34,6 +34,7 @@ export function createSecretController(secretService: SecretService): SecretCont
     },
 
     async viewSecret(req, res) {
+      res.set('Cache-Control', 'no-store');
       const { id } = req.params;
       if (!UUID_PATTERN.test(id)) {
         res.sendStatus(404);

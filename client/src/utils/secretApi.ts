@@ -79,8 +79,8 @@ export function createSecret(request: CreateSecretRequestDto): Promise<CreateSec
 
 export function viewSecret(id: string): Promise<ViewSecretResult> {
   return requestSecretApi(
-    `${SECRETS_ENDPOINT}/${encodeURIComponent(id)}`,
-    { method: 'GET', cache: 'no-store' },
+    `${SECRETS_ENDPOINT}/${encodeURIComponent(id)}/views`,
+    { method: 'POST', cache: 'no-store' },
     readViewSecretResponse,
   );
 }

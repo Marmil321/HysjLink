@@ -94,9 +94,9 @@ Creates a secret.
 
 Returns `201` with `{ "id", "maxViews", "expiresAt" }`, or `400` with `{ "errors": { field: message } }`.
 
-### `GET /api/secrets/:id`
+### `POST /api/secrets/:id/views`
 
-Opens a secret and uses up one view.
+Opens a secret and uses up one view. The response is sent with `Cache-Control: no-store`.
 
 | Status | Meaning                                              |
 | ------ | ---------------------------------------------------- |

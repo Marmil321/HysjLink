@@ -9,6 +9,6 @@ export function createSecretRoutes(
   const router = Router();
   router.use(rateLimitMiddleware);
   router.post('/', secretController.createSecret);
-  router.get('/:id', secretController.viewSecret);
+  router.post('/:id/views', secretController.viewSecret);
   return router;
 }

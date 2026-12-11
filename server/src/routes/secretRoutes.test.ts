@@ -81,8 +81,8 @@ describe('secret routes', () => {
     return secret;
   }
 
-  function getSecret(id: string): Promise<Response> {
-    return fetch(`${baseUrl}/${id}`);
+  function viewSecret(id: string): Promise<Response> {
+    return fetch(`${baseUrl}/${id}/views`, { method: 'POST' });
   }
 
   describe('POST /api/secrets', () => {
@@ -114,13 +114,14 @@ describe('secret routes', () => {
     });
   });
 
-  describe('GET /api/secrets/:id', () => {
+  describe('POST /api/secrets/:id/views', () => {
     it('returns the decrypted content and the remaining views', async () => {
       const { id } = await createSecret({ maxViews: 2 });
 
-      const response = await getSecret(id);
+      const response = await viewSecret(id);
 
       expect(response.status).toBe(200);
+      expect(response.headers.get('Cache-Control')).toBe('no-store');
       const body: ViewSecretResponseDto = await response.json();
       expect(body).toEqual({ content: PLAINTEXT, remainingViews: 1 });
     });
@@ -128,8 +129,8 @@ describe('secret routes', () => {
     it('deletes the secret after the last view so it cannot be opened again', async () => {
       const { id } = await createSecret({ maxViews: 1 });
 
-      expect((await getSecret(id)).status).toBe(200);
-      expect((await getSecret(id)).status).toBe(404);
+      expect((await viewSecret(id)).status).toBe(200);
+      expect((await viewSecret(id)).status).toBe(404);
       const { rowCount } = await pool.query('SELECT 1 FROM secrets WHERE id = $1', [id]);
       expect(rowCount).toBe(0);
     });
@@ -146,7 +147,7 @@ describe('secret routes', () => {
         [id],
       );
 
-      const response = await getSecret(id);
+      const response = await viewSecret(id);
 
       expect(response.status).toBe(404);
     });
@@ -154,7 +155,7 @@ describe('secret routes', () => {
     it('opens a secret locked to the requester IP', async () => {
       const { id } = await createSecret({ allowedIp: LOOPBACK_IP });
 
-      const response = await getSecret(id);
+      const response = await viewSecret(id);
 
       expect(response.status).toBe(200);
     });
@@ -162,7 +163,7 @@ describe('secret routes', () => {
     it('returns 403 without using a view when the requester IP does not match', async () => {
       const { id } = await createSecret({ allowedIp: OTHER_IP });
 
-      const response = await getSecret(id);
+      const response = await viewSecret(id);
 
       expect(response.status).toBe(403);
       const { rows } = await pool.query<{ viewCount: number }>(
@@ -176,7 +177,7 @@ describe('secret routes', () => {
       ['an id that is not a UUID', 'not-a-uuid'],
       ['an unknown UUID', UNKNOWN_SECRET_ID],
     ])('returns 404 for %s', async (_label, id) => {
-      const response = await getSecret(id);
+      const response = await viewSecret(id);
 
       expect(response.status).toBe(404);
     });
