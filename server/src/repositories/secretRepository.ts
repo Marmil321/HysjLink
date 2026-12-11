@@ -83,7 +83,7 @@ export function createSecretRepository(db: DatabaseClient): SecretRepository {
       const { rowCount } = await db.query(
         `WITH revoked_secret AS (
            UPDATE secrets
-           SET revoked_at = now()
+           SET revoked_at = now(), allowed_ip = NULL
            WHERE id = $1 AND revoke_key_hash = $2 AND ${IS_AVAILABLE}
            RETURNING id
          ),
