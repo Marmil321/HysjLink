@@ -10,6 +10,7 @@ export function createSecretRoutes(
   router.use(rateLimitMiddleware);
   router.post('/', secretController.createSecret);
   router.get('/:id', secretController.getSecretStatus);
+  router.get('/:id/availability', secretController.checkSecretAvailability);
   router.post('/:id/views', secretController.viewSecret);
   router.post('/:id/revocations', secretController.revokeSecret);
   return router;

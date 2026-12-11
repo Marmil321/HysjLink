@@ -4,7 +4,7 @@ import type {
   CreateSecretResponseDto,
   ViewSecretResponseDto,
 } from '../../../shared/src/secretDto';
-import { createSecret, viewSecret } from './secretApi';
+import { checkSecretAvailability, createSecret, viewSecret } from './secretApi';
 
 const SECRET_ID = '3f8b1c2e-6d4a-4b7e-9c1f-2a5d8e7b6c40';
 const UNEXPECTED_ERROR_MESSAGE = 'Something went wrong. Try again.';
@@ -90,6 +90,35 @@ describe('secretApi', () => {
     });
   });
 
+  describe('checkSecretAvailability', () => {
+    it('checks the secret without caching and returns available', async () => {
+      fetchMock.mockResolvedValue(new Response(null, { status: 204 }));
+
+      const result = await checkSecretAvailability(SECRET_ID);
+
+      expect(fetchMock).toHaveBeenCalledWith(`/api/secrets/${SECRET_ID}/availability`, {
+        cache: 'no-store',
+      });
+      expect(result).toEqual({ status: 'available' });
+    });
+
+    it.each([403, 404])('returns not found for status %i', async (status) => {
+      fetchMock.mockResolvedValue(new Response(null, { status }));
+
+      const result = await checkSecretAvailability(SECRET_ID);
+
+      expect(result).toEqual({ status: 'notFound' });
+    });
+
+    it('returns the unexpected error message for a server error', async () => {
+      fetchMock.mockResolvedValue(new Response(null, { status: 500 }));
+
+      const result = await checkSecretAvailability(SECRET_ID);
+
+      expect(result).toEqual({ status: 'failed', message: UNEXPECTED_ERROR_MESSAGE });
+    });
+  });
+
   describe('viewSecret', () => {
     it('requests the secret without caching and returns its content', async () => {
       fetchMock.mockResolvedValue(createJsonResponse(VIEW_RESPONSE, 200));
@@ -111,9 +140,16 @@ describe('secretApi', () => {
       expect(fetchMock).toHaveBeenCalledWith('/api/secrets/..%2Fother/views', expect.anything());
     });
 
+    it.each([403, 404])('returns not found for status %i', async (status) => {
+      fetchMock.mockResolvedValue(new Response(null, { status }));
+
+      const result = await viewSecret(SECRET_ID);
+
+      expect(result).toEqual({ status: 'notFound' });
+    });
+
     it.each([
-      [403, 'This secret can only be opened from a different IP address.'],
-      [404, 'This secret does not exist, has expired or has already been opened.'],
+      [429, 'Too many requests. Wait a few minutes and try again.'],
       [500, UNEXPECTED_ERROR_MESSAGE],
     ])('returns the right message for status %i', async (status, message) => {
       fetchMock.mockResolvedValue(new Response(null, { status }));

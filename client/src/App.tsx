@@ -1,5 +1,6 @@
-import { Navigate, Route, Routes } from 'react-router';
+import { Route, Routes } from 'react-router';
 import { HowItWorksPage } from './pages/HowItWorksPage';
+import { NotFoundPage } from './pages/NotFoundPage';
 import { RevokeSecretPage } from './pages/RevokeSecretPage';
 import { ShareSecretPage } from './pages/ShareSecretPage';
 import { ViewSecretPage } from './pages/ViewSecretPage';
@@ -12,7 +13,7 @@ export function App() {
       <Route path={ROUTE_PATHS.howItWorks} element={<HowItWorksPage />} />
       <Route path={ROUTE_PATHS.viewSecret} element={<ViewSecretPage />} />
       <Route path={ROUTE_PATHS.revokeSecret} element={<RevokeSecretPage />} />
-      <Route path="*" element={<Navigate to={ROUTE_PATHS.shareSecret} replace />} />
+      <Route path="*" element={<NotFoundPage />} />
     </Routes>
   );
 }

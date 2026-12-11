@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import { once } from 'node:events';
 import type { Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
+import type { RequestHandler } from 'express';
 import type { Pool } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type {
@@ -14,7 +15,6 @@ import { createApp } from '../app.js';
 import { loadServerConfig } from '../config/serverConfig.js';
 import { createSecretController } from '../controllers/secretController.js';
 import { createPool } from '../db/pool.js';
-import { createRateLimitMiddleware } from '../middleware/rateLimitMiddleware.js';
 import { createSecretRepository } from '../repositories/secretRepository.js';
 import { createEncryptionService } from '../services/encryptionService.js';
 import { createSecretService } from '../services/secretService.js';
@@ -25,6 +25,8 @@ const LOOPBACK_IP = '127.0.0.1';
 const OTHER_IP = '203.0.113.7';
 const UNKNOWN_SECRET_ID = '3f8b1c2e-6d4a-4b7e-9c1f-2a5d8e7b6c40';
 const PLAINTEXT = 'sk-integration-test-key';
+
+const allowEveryRequest: RequestHandler = (_req, _res, next) => next();
 
 const DEFAULT_CREATE_REQUEST: CreateSecretRequestDto = {
   content: PLAINTEXT,
@@ -50,7 +52,7 @@ describe('secret routes', () => {
     });
     const secretRoutes = createSecretRoutes(
       createSecretController(secretService),
-      createRateLimitMiddleware(),
+      allowEveryRequest,
     );
 
     server = createApp(secretRoutes, 0).listen(0, LOOPBACK_IP);
@@ -81,6 +83,18 @@ describe('secret routes', () => {
     const secret: CreateSecretResponseDto = await response.json();
     createdSecretIds.push(secret.id);
     return secret;
+  }
+
+  function checkSecretAvailability(id: string): Promise<Response> {
+    return fetch(`${baseUrl}/${id}/availability`);
+  }
+
+  async function findViewCount(id: string): Promise<number> {
+    const { rows } = await pool.query<{ viewCount: number }>(
+      'SELECT view_count AS "viewCount" FROM secrets WHERE id = $1',
+      [id],
+    );
+    return rows[0].viewCount;
   }
 
   function viewSecret(id: string): Promise<Response> {
@@ -141,6 +155,44 @@ describe('secret routes', () => {
     });
   });
 
+  describe('GET /api/secrets/:id/availability', () => {
+    it('returns 204 without using a view when the secret can be opened', async () => {
+      const { id } = await createSecret({ allowedIp: LOOPBACK_IP });
+
+      const response = await checkSecretAvailability(id);
+
+      expect(response.status).toBe(204);
+      expect(response.headers.get('Cache-Control')).toBe('no-store');
+      expect(await findViewCount(id)).toBe(0);
+    });
+
+    it('returns 403 when the requester IP does not match', async () => {
+      const { id } = await createSecret({ allowedIp: OTHER_IP });
+
+      const response = await checkSecretAvailability(id);
+
+      expect(response.status).toBe(403);
+    });
+
+    it('returns 404 once the secret has been opened for the last time', async () => {
+      const { id } = await createSecret({ maxViews: 1 });
+      await viewSecret(id);
+
+      const response = await checkSecretAvailability(id);
+
+      expect(response.status).toBe(404);
+    });
+
+    it.each([
+      ['an id that is not a UUID', 'not-a-uuid'],
+      ['an unknown UUID', UNKNOWN_SECRET_ID],
+    ])('returns 404 for %s', async (_label, id) => {
+      const response = await checkSecretAvailability(id);
+
+      expect(response.status).toBe(404);
+    });
+  });
+
   describe('POST /api/secrets/:id/views', () => {
     it('returns the decrypted content and the remaining views', async () => {
       const { id } = await createSecret({ maxViews: 2 });
@@ -193,11 +245,7 @@ describe('secret routes', () => {
       const response = await viewSecret(id);
 
       expect(response.status).toBe(403);
-      const { rows } = await pool.query<{ viewCount: number }>(
-        'SELECT view_count AS "viewCount" FROM secrets WHERE id = $1',
-        [id],
-      );
-      expect(rows[0].viewCount).toBe(0);
+      expect(await findViewCount(id)).toBe(0);
     });
 
     it.each([

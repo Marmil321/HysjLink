@@ -3,6 +3,7 @@ import type { EncryptionService } from '../types/encryption.js';
 import type {
   CreatedSecret,
   Secret,
+  SecretAvailability,
   SecretRepository,
   SecretService,
   SecretStatus,
@@ -13,7 +14,6 @@ import { isSameIpAddress } from '../utils/ipAddress.js';
 import { generateRevokeKey, hashRevokeKey } from '../utils/revokeKey.js';
 
 const UNAVAILABLE_RESULT: ViewSecretResult = { status: 'unavailable' };
-const FORBIDDEN_RESULT: ViewSecretResult = { status: 'forbidden' };
 
 interface SecretServiceDependencies {
   secretRepository: SecretRepository;
@@ -38,6 +38,20 @@ export function createSecretService({
   secretRepository,
   encryptionService,
 }: SecretServiceDependencies): SecretService {
+  async function checkSecretAvailability(
+    id: string,
+    requesterIp: string,
+  ): Promise<SecretAvailability> {
+    const secret = await secretRepository.findAvailableSecretById(id);
+    if (!secret) {
+      return 'unavailable';
+    }
+    if (secret.allowedIp && !isSameIpAddress(secret.allowedIp, requesterIp)) {
+      return 'forbidden';
+    }
+    return 'available';
+  }
+
   return {
     async createSecret(input: CreateSecretRequestDto): Promise<CreatedSecret> {
       const { content, maxViews, expiresInMinutes, allowedIp } = input;
@@ -52,13 +66,12 @@ export function createSecretService({
       return { id, maxViews, expiresAt, revokeKey };
     },
 
+    checkSecretAvailability,
+
     async viewSecret(id: string, requesterIp: string): Promise<ViewSecretResult> {
-      const secret = await secretRepository.findAvailableSecretById(id);
-      if (!secret) {
-        return UNAVAILABLE_RESULT;
-      }
-      if (secret.allowedIp && !isSameIpAddress(secret.allowedIp, requesterIp)) {
-        return FORBIDDEN_RESULT;
+      const availability = await checkSecretAvailability(id, requesterIp);
+      if (availability !== 'available') {
+        return { status: availability };
       }
 
       const consumedSecret = await secretRepository.consumeView(id);

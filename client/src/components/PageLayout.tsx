@@ -7,7 +7,7 @@ import styles from './PageLayout.module.css';
 
 type PageLayoutProps = {
   title: string;
-  children: ReactNode;
+  children?: ReactNode;
   aside?: ReactNode;
   hasShareLink?: boolean;
 };

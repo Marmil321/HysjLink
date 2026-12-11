@@ -4,11 +4,17 @@ import type {
   SecretStatusResponseDto,
   ViewSecretResponseDto,
 } from '../../../shared/src/secretDto.js';
-import type { SecretController, SecretService } from '../types/secret.js';
+import type { SecretAvailability, SecretController, SecretService } from '../types/secret.js';
 import { validateCreateSecretBody } from '../validators/secretValidator.js';
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const BEARER_TOKEN_PATTERN = /^Bearer (\S+)$/;
+
+const HTTP_STATUS_BY_AVAILABILITY: Record<SecretAvailability, number> = {
+  available: 204,
+  unavailable: 404,
+  forbidden: 403,
+};
 
 function readBearerToken(authorizationHeader: string | undefined): string | null {
   return authorizationHeader?.match(BEARER_TOKEN_PATTERN)?.[1] ?? null;
@@ -35,6 +41,18 @@ export function createSecretController(secretService: SecretService): SecretCont
       res.status(201).json(response);
     },
 
+    async checkSecretAvailability(req, res) {
+      res.set('Cache-Control', 'no-store');
+      const { id } = req.params;
+      if (!UUID_PATTERN.test(id)) {
+        res.sendStatus(404);
+        return;
+      }
+
+      const availability = await secretService.checkSecretAvailability(id, req.ip ?? '');
+      res.sendStatus(HTTP_STATUS_BY_AVAILABILITY[availability]);
+    },
+
     async viewSecret(req, res) {
       res.set('Cache-Control', 'no-store');
       const { id } = req.params;
@@ -44,12 +62,8 @@ export function createSecretController(secretService: SecretService): SecretCont
       }
 
       const result = await secretService.viewSecret(id, req.ip ?? '');
-      if (result.status === 'forbidden') {
-        res.sendStatus(403);
-        return;
-      }
-      if (result.status === 'unavailable') {
-        res.sendStatus(404);
+      if (result.status !== 'viewed') {
+        res.sendStatus(HTTP_STATUS_BY_AVAILABILITY[result.status]);
         return;
       }
 

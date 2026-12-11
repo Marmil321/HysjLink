@@ -125,6 +125,46 @@ describe('secretService', () => {
     });
   });
 
+  describe('checkSecretAvailability', () => {
+    it('returns unavailable when the secret is missing, expired or out of views', async () => {
+      secretRepository.findAvailableSecretById.mockResolvedValue(null);
+
+      const availability = await secretService.checkSecretAvailability(SECRET_ID, OTHER_IP);
+
+      expect(availability).toBe('unavailable');
+    });
+
+    it('returns forbidden when the IP does not match', async () => {
+      secretRepository.findAvailableSecretById.mockResolvedValue(
+        buildSecret({ allowedIp: ALLOWED_IP }),
+      );
+
+      const availability = await secretService.checkSecretAvailability(SECRET_ID, OTHER_IP);
+
+      expect(availability).toBe('forbidden');
+    });
+
+    it.each([
+      ['has no IP lock', null, OTHER_IP],
+      ['is locked to the requester IP', ALLOWED_IP, ALLOWED_IP],
+    ])('returns available when the secret %s', async (_label, allowedIp, requesterIp) => {
+      secretRepository.findAvailableSecretById.mockResolvedValue(buildSecret({ allowedIp }));
+
+      const availability = await secretService.checkSecretAvailability(SECRET_ID, requesterIp);
+
+      expect(availability).toBe('available');
+    });
+
+    it('never uses a view or decrypts the content', async () => {
+      secretRepository.findAvailableSecretById.mockResolvedValue(buildSecret());
+
+      await secretService.checkSecretAvailability(SECRET_ID, OTHER_IP);
+
+      expect(secretRepository.consumeView).not.toHaveBeenCalled();
+      expect(encryptionService.decrypt).not.toHaveBeenCalled();
+    });
+  });
+
   describe('viewSecret', () => {
     it('returns unavailable when the secret is missing, expired or out of views', async () => {
       secretRepository.findAvailableSecretById.mockResolvedValue(null);

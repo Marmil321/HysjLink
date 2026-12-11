@@ -5,7 +5,8 @@ import { Button } from '../components/Button';
 import { ErrorField } from '../components/ErrorField';
 import { PageLayout } from '../components/PageLayout';
 import { RevealedSecret } from '../features/view-secret/RevealedSecret';
-import { viewSecret } from '../utils/secretApi';
+import { checkSecretAvailability, viewSecret } from '../utils/secretApi';
+import { NotFoundPage } from './NotFoundPage';
 import styles from './ViewSecretPage.module.css';
 
 export function ViewSecretPage() {
@@ -14,6 +15,26 @@ export function ViewSecretPage() {
   const [revealedSecret, setRevealedSecret] = useState<ViewSecretResponseDto | null>(null);
   const [failureMessage, setFailureMessage] = useState('');
   const [isOpening, setIsOpening] = useState(false);
+  const [isNotFound, setIsNotFound] = useState(false);
+  const [isCheckingAvailability, setIsCheckingAvailability] = useState(true);
+
+  useEffect(() => {
+    let isCurrent = true;
+    void checkSecretAvailability(id).then((result) => {
+      if (!isCurrent) {
+        return;
+      }
+      if (result.status === 'notFound') {
+        setIsNotFound(true);
+      } else if (result.status === 'failed') {
+        setFailureMessage(result.message);
+      }
+      setIsCheckingAvailability(false);
+    });
+    return () => {
+      isCurrent = false;
+    };
+  }, [id]);
 
   useEffect(() => {
     if (revealedSecret) {
@@ -29,9 +50,19 @@ export function ViewSecretPage() {
 
     if (result.status === 'viewed') {
       setRevealedSecret(result.secret);
+    } else if (result.status === 'notFound') {
+      setIsNotFound(true);
     } else {
       setFailureMessage(result.message);
     }
+  }
+
+  if (isNotFound) {
+    return <NotFoundPage />;
+  }
+
+  if (isCheckingAvailability) {
+    return <PageLayout title="Open a secret" hasShareLink={false} />;
   }
 
   return (

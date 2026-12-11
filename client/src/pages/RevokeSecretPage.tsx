@@ -7,6 +7,7 @@ import { ErrorField } from '../components/ErrorField';
 import { PageLayout } from '../components/PageLayout';
 import { SecretStatusCard } from '../features/revoke-secret/SecretStatusCard';
 import { getSecretStatus, revokeSecret } from '../utils/secretApi';
+import { NotFoundPage } from './NotFoundPage';
 import styles from './RevokeSecretPage.module.css';
 
 export function RevokeSecretPage() {
@@ -18,6 +19,7 @@ export function RevokeSecretPage() {
   const [isRevoked, setIsRevoked] = useState(false);
   const [failureMessage, setFailureMessage] = useState('');
   const [isRevoking, setIsRevoking] = useState(false);
+  const [isNotFound, setIsNotFound] = useState(false);
 
   useEffect(() => {
     let isCurrent = true;
@@ -27,6 +29,8 @@ export function RevokeSecretPage() {
       }
       if (result.status === 'found') {
         setSecretStatus(result.secretStatus);
+      } else if (result.status === 'notFound') {
+        setIsNotFound(true);
       } else {
         setStatusFailureMessage(result.message);
       }
@@ -50,9 +54,15 @@ export function RevokeSecretPage() {
 
     if (result.status === 'revoked') {
       setIsRevoked(true);
+    } else if (result.status === 'notFound') {
+      setIsNotFound(true);
     } else {
       setFailureMessage(result.message);
     }
+  }
+
+  if (isNotFound) {
+    return <NotFoundPage />;
   }
 
   return (

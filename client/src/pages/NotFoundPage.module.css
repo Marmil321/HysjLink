@@ -1,0 +1,13 @@
+.heading {
+  margin: 0;
+}
+
+.intro {
+  margin: 0;
+  color: var(--color-text-muted);
+}
+
+.link {
+  align-self: flex-start;
+  color: var(--color-text);
+}

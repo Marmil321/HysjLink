@@ -41,13 +41,15 @@ export type SecretStatus = Pick<Secret, 'maxViews' | 'expiresAt'> & {
   hasIpLock: boolean;
 };
 
+export type SecretAvailability = 'available' | 'unavailable' | 'forbidden';
+
 export type ViewSecretResult =
   | { status: 'viewed'; content: string; remainingViews: number }
-  | { status: 'unavailable' }
-  | { status: 'forbidden' };
+  | { status: Exclude<SecretAvailability, 'available'> };
 
 export interface SecretService {
   createSecret(input: CreateSecretRequestDto): Promise<CreatedSecret>;
+  checkSecretAvailability(id: string, requesterIp: string): Promise<SecretAvailability>;
   viewSecret(id: string, requesterIp: string): Promise<ViewSecretResult>;
   getSecretStatus(id: string, revokeKey: string): Promise<SecretStatus | null>;
   revokeSecret(id: string, revokeKey: string): Promise<boolean>;
@@ -56,6 +58,7 @@ export interface SecretService {
 
 export interface SecretController {
   createSecret: RequestHandler;
+  checkSecretAvailability: RequestHandler<{ id: string }>;
   viewSecret: RequestHandler<{ id: string }>;
   getSecretStatus: RequestHandler<{ id: string }>;
   revokeSecret: RequestHandler<{ id: string }>;

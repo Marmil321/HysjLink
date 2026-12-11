@@ -13,28 +13,31 @@ const FORBIDDEN_STATUS = 403;
 const NOT_FOUND_STATUS = 404;
 const TOO_MANY_REQUESTS_STATUS = 429;
 const UNEXPECTED_ERROR_MESSAGE = 'Something went wrong. Try again.';
-const REVOKE_NOT_FOUND_MESSAGE =
-  'This revoke link is not valid, or the secret has already been revoked, opened or has expired.';
+
+const UNAVAILABLE_SECRET_STATUSES = new Set([FORBIDDEN_STATUS, NOT_FOUND_STATUS]);
 
 const FAILURE_MESSAGES_BY_STATUS: Partial<Record<number, string>> = {
-  [FORBIDDEN_STATUS]: 'This secret can only be opened from a different IP address.',
-  [NOT_FOUND_STATUS]: 'This secret does not exist, has expired or has already been opened.',
   [TOO_MANY_REQUESTS_STATUS]: 'Too many requests. Wait a few minutes and try again.',
 };
 
 type FailedResult = { status: 'failed'; message: string };
+
+type NotFoundResult = { status: 'notFound' };
 
 export type CreateSecretResult =
   | { status: 'created'; secret: CreateSecretResponseDto }
   | { status: 'invalid'; errors: CreateSecretErrors }
   | FailedResult;
 
-export type ViewSecretResult = { status: 'viewed'; secret: ViewSecretResponseDto } | FailedResult;
+export type SecretAvailabilityResult = { status: 'available' } | NotFoundResult | FailedResult;
+
+export type ViewSecretResult =
+  { status: 'viewed'; secret: ViewSecretResponseDto } | NotFoundResult | FailedResult;
 
 export type SecretStatusResult =
-  { status: 'found'; secretStatus: SecretStatusResponseDto } | FailedResult;
+  { status: 'found'; secretStatus: SecretStatusResponseDto } | NotFoundResult | FailedResult;
 
-export type RevokeSecretResult = { status: 'revoked' } | FailedResult;
+export type RevokeSecretResult = { status: 'revoked' } | NotFoundResult | FailedResult;
 
 function createSecretPath(id: string): string {
   return `${SECRETS_ENDPOINT}/${encodeURIComponent(id)}`;
@@ -78,19 +81,28 @@ async function readCreateSecretResponse(response: Response): Promise<CreateSecre
   return createFailedResult(response);
 }
 
+function createUnavailableSecretResult(response: Response): NotFoundResult | FailedResult {
+  if (UNAVAILABLE_SECRET_STATUSES.has(response.status)) {
+    return { status: 'notFound' };
+  }
+  return createFailedResult(response);
+}
+
+async function readSecretAvailabilityResponse(
+  response: Response,
+): Promise<SecretAvailabilityResult> {
+  if (response.ok) {
+    return { status: 'available' };
+  }
+  return createUnavailableSecretResult(response);
+}
+
 async function readViewSecretResponse(response: Response): Promise<ViewSecretResult> {
   if (response.ok) {
     const secret: ViewSecretResponseDto = await response.json();
     return { status: 'viewed', secret };
   }
-  return createFailedResult(response);
-}
-
-function createRevokeLinkFailedResult(response: Response): FailedResult {
-  if (response.status === NOT_FOUND_STATUS) {
-    return { status: 'failed', message: REVOKE_NOT_FOUND_MESSAGE };
-  }
-  return createFailedResult(response);
+  return createUnavailableSecretResult(response);
 }
 
 async function readSecretStatusResponse(response: Response): Promise<SecretStatusResult> {
@@ -98,18 +110,26 @@ async function readSecretStatusResponse(response: Response): Promise<SecretStatu
     const secretStatus: SecretStatusResponseDto = await response.json();
     return { status: 'found', secretStatus };
   }
-  return createRevokeLinkFailedResult(response);
+  return createUnavailableSecretResult(response);
 }
 
 async function readRevokeSecretResponse(response: Response): Promise<RevokeSecretResult> {
   if (response.ok) {
     return { status: 'revoked' };
   }
-  return createRevokeLinkFailedResult(response);
+  return createUnavailableSecretResult(response);
 }
 
 export function createSecret(request: CreateSecretRequestDto): Promise<CreateSecretResult> {
   return requestSecretApi(SECRETS_ENDPOINT, createJsonPostInit(request), readCreateSecretResponse);
+}
+
+export function checkSecretAvailability(id: string): Promise<SecretAvailabilityResult> {
+  return requestSecretApi(
+    `${createSecretPath(id)}/availability`,
+    { cache: 'no-store' },
+    readSecretAvailabilityResponse,
+  );
 }
 
 export function viewSecret(id: string): Promise<ViewSecretResult> {
