@@ -1,12 +1,16 @@
 import type { CreateSecretRequestDto } from '../../../shared/src/secretDto.js';
 import type { EncryptionService } from '../types/encryption.js';
+import type { PassphraseService } from '../types/passphrase.js';
 import type {
   CreatedSecret,
+  EncryptedPayload,
   Secret,
   SecretAvailability,
+  SecretAvailabilityResult,
   SecretRepository,
   SecretService,
   SecretStatus,
+  UnavailableResult,
   ViewSecretResult,
 } from '../types/secret.js';
 import { describeError } from '../utils/describeError.js';
@@ -14,10 +18,14 @@ import { isSameIpAddress } from '../utils/ipAddress.js';
 import { generateRevokeKey, hashRevokeKey } from '../utils/revokeKey.js';
 
 const UNAVAILABLE_RESULT: ViewSecretResult = { status: 'unavailable' };
+const WRONG_PASSPHRASE_RESULT: ViewSecretResult = { status: 'wrongPassphrase' };
+
+type PayloadLookup = { status: 'available'; payload: EncryptedPayload } | UnavailableResult;
 
 interface SecretServiceDependencies {
   secretRepository: SecretRepository;
   encryptionService: EncryptionService;
+  passphraseService: PassphraseService;
 }
 
 function countRemainingViews({ maxViews, viewCount }: Pick<Secret, 'maxViews' | 'viewCount'>) {
@@ -37,11 +45,9 @@ async function tryDeleteSecret(secretRepository: SecretRepository, id: string): 
 export function createSecretService({
   secretRepository,
   encryptionService,
+  passphraseService,
 }: SecretServiceDependencies): SecretService {
-  async function checkSecretAvailability(
-    id: string,
-    requesterIp: string,
-  ): Promise<SecretAvailability> {
+  async function findAvailability(id: string, requesterIp: string): Promise<SecretAvailability> {
     const secret = await secretRepository.findAvailableSecretById(id);
     if (!secret) {
       return 'unavailable';
@@ -52,26 +58,59 @@ export function createSecretService({
     return 'available';
   }
 
+  async function findViewablePayload(id: string, requesterIp: string): Promise<PayloadLookup> {
+    const availability = await findAvailability(id, requesterIp);
+    if (availability !== 'available') {
+      return { status: availability };
+    }
+    const payload = await secretRepository.findPayloadBySecretId(id);
+    if (!payload) {
+      return { status: 'unavailable' };
+    }
+    return { status: 'available', payload };
+  }
+
   return {
     async createSecret(input: CreateSecretRequestDto): Promise<CreatedSecret> {
-      const { content, maxViews, expiresInMinutes, allowedIp } = input;
+      const { content, maxViews, expiresInMinutes, allowedIp, passphrase } = input;
       const revokeKey = generateRevokeKey();
       const { id, expiresAt } = await secretRepository.createSecret({
         maxViews,
         expiresInMinutes,
         allowedIp,
         revokeKeyHash: hashRevokeKey(revokeKey),
-        ...encryptionService.encrypt(content),
+        ...encryptionService.encrypt(content, passphrase),
       });
       return { id, maxViews, expiresAt, revokeKey };
     },
 
-    checkSecretAvailability,
+    async checkSecretAvailability(
+      id: string,
+      requesterIp: string,
+    ): Promise<SecretAvailabilityResult> {
+      const lookup = await findViewablePayload(id, requesterIp);
+      if (lookup.status !== 'available') {
+        return lookup;
+      }
+      return {
+        status: 'available',
+        hasPassphrase: passphraseService.hasPassphrase(lookup.payload),
+      };
+    },
 
-    async viewSecret(id: string, requesterIp: string): Promise<ViewSecretResult> {
-      const availability = await checkSecretAvailability(id, requesterIp);
-      if (availability !== 'available') {
-        return { status: availability };
+    async viewSecret(
+      id: string,
+      requesterIp: string,
+      passphrase: string | null,
+    ): Promise<ViewSecretResult> {
+      const lookup = await findViewablePayload(id, requesterIp);
+      if (lookup.status !== 'available') {
+        return lookup;
+      }
+
+      const content = passphraseService.decryptWithPassphrase(lookup.payload, passphrase);
+      if (content === null) {
+        return WRONG_PASSPHRASE_RESULT;
       }
 
       const consumedSecret = await secretRepository.consumeView(id);
@@ -79,7 +118,6 @@ export function createSecretService({
         return UNAVAILABLE_RESULT;
       }
 
-      const content = encryptionService.decrypt(consumedSecret);
       const remainingViews = countRemainingViews(consumedSecret);
       if (remainingViews === 0) {
         await tryDeleteSecret(secretRepository, id);

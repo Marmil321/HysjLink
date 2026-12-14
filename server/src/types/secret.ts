@@ -28,7 +28,7 @@ export type NewSecret = Pick<
 export interface SecretRepository {
   createSecret(newSecret: NewSecret): Promise<Secret>;
   findAvailableSecretById(id: string): Promise<Secret | null>;
-  findAvailableSecretWithPayloadById(id: string): Promise<SecretWithPayload | null>;
+  findPayloadBySecretId(secretId: string): Promise<EncryptedPayload | null>;
   findAvailableSecretByRevokeKeyHash(id: string, revokeKeyHash: Buffer): Promise<Secret | null>;
   consumeView(id: string): Promise<SecretWithPayload | null>;
   revokeSecret(id: string, revokeKeyHash: Buffer): Promise<boolean>;
@@ -45,14 +45,20 @@ export type SecretStatus = Pick<Secret, 'maxViews' | 'expiresAt'> & {
 
 export type SecretAvailability = 'available' | 'unavailable' | 'forbidden';
 
+export type UnavailableResult = { status: Exclude<SecretAvailability, 'available'> };
+
+export type SecretAvailabilityResult =
+  { status: 'available'; hasPassphrase: boolean } | UnavailableResult;
+
 export type ViewSecretResult =
   | { status: 'viewed'; content: string; remainingViews: number }
-  | { status: Exclude<SecretAvailability, 'available'> };
+  | { status: 'wrongPassphrase' }
+  | UnavailableResult;
 
 export interface SecretService {
   createSecret(input: CreateSecretRequestDto): Promise<CreatedSecret>;
-  checkSecretAvailability(id: string, requesterIp: string): Promise<SecretAvailability>;
-  viewSecret(id: string, requesterIp: string): Promise<ViewSecretResult>;
+  checkSecretAvailability(id: string, requesterIp: string): Promise<SecretAvailabilityResult>;
+  viewSecret(id: string, requesterIp: string, passphrase: string | null): Promise<ViewSecretResult>;
   getSecretStatus(id: string, revokeKey: string): Promise<SecretStatus | null>;
   revokeSecret(id: string, revokeKey: string): Promise<boolean>;
   deleteUnavailableSecrets(): Promise<number>;

@@ -3,6 +3,7 @@ export type CreateSecretRequestDto = {
   maxViews: number;
   expiresInMinutes: number;
   allowedIp: string | null;
+  passphrase: string | null;
 };
 
 export type CreateSecretResponseDto = {

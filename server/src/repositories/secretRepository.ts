@@ -1,5 +1,11 @@
 import type { DatabaseClient } from '../db/pool.js';
-import type { NewSecret, Secret, SecretRepository, SecretWithPayload } from '../types/secret.js';
+import type {
+  EncryptedPayload,
+  NewSecret,
+  Secret,
+  SecretRepository,
+  SecretWithPayload,
+} from '../types/secret.js';
 
 const SECRET_COLUMNS = `
   id,
@@ -64,13 +70,10 @@ export function createSecretRepository(db: DatabaseClient): SecretRepository {
       return rows[0] ?? null;
     },
 
-    async findAvailableSecretWithPayloadById(id: string) {
-      const { rows } = await db.query<SecretWithPayload>(
-        `SELECT ${SECRET_COLUMNS}, ${PAYLOAD_COLUMNS}
-         FROM secrets
-         JOIN secret_payloads ON secret_payloads.secret_id = secrets.id
-         WHERE secrets.id = $1 AND ${IS_AVAILABLE}`,
-        [id],
+    async findPayloadBySecretId(secretId: string) {
+      const { rows } = await db.query<EncryptedPayload>(
+        `SELECT ${PAYLOAD_COLUMNS} FROM secret_payloads WHERE secret_id = $1`,
+        [secretId],
       );
       return rows[0] ?? null;
     },
