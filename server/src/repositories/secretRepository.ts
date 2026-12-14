@@ -12,7 +12,8 @@ const SECRET_COLUMNS = `
 const PAYLOAD_COLUMNS = `
   encrypted_payload AS "encryptedPayload",
   iv,
-  auth_tag AS "authTag"`;
+  auth_tag AS "authTag",
+  passphrase_salt AS "passphraseSalt"`;
 
 const IS_WITHIN_LIMITS = 'view_count < max_views AND expires_at > now()';
 const IS_AVAILABLE = `${IS_WITHIN_LIMITS} AND revoked_at IS NULL`;
@@ -28,6 +29,7 @@ export function createSecretRepository(db: DatabaseClient): SecretRepository {
         encryptedPayload,
         iv,
         authTag,
+        passphraseSalt,
       } = newSecret;
       const { rows } = await db.query<Secret>(
         `WITH inserted_secret AS (
@@ -36,11 +38,20 @@ export function createSecretRepository(db: DatabaseClient): SecretRepository {
            RETURNING ${SECRET_COLUMNS}
          ),
          inserted_payload AS (
-           INSERT INTO secret_payloads (secret_id, encrypted_payload, iv, auth_tag)
-           SELECT id, $5, $6, $7 FROM inserted_secret
+           INSERT INTO secret_payloads (secret_id, encrypted_payload, iv, auth_tag, passphrase_salt)
+           SELECT id, $5, $6, $7, $8 FROM inserted_secret
          )
          SELECT * FROM inserted_secret`,
-        [maxViews, expiresInMinutes, allowedIp, revokeKeyHash, encryptedPayload, iv, authTag],
+        [
+          maxViews,
+          expiresInMinutes,
+          allowedIp,
+          revokeKeyHash,
+          encryptedPayload,
+          iv,
+          authTag,
+          passphraseSalt,
+        ],
       );
       return rows[0];
     },
@@ -48,6 +59,17 @@ export function createSecretRepository(db: DatabaseClient): SecretRepository {
     async findAvailableSecretById(id: string) {
       const { rows } = await db.query<Secret>(
         `SELECT ${SECRET_COLUMNS} FROM secrets WHERE id = $1 AND ${IS_AVAILABLE}`,
+        [id],
+      );
+      return rows[0] ?? null;
+    },
+
+    async findAvailableSecretWithPayloadById(id: string) {
+      const { rows } = await db.query<SecretWithPayload>(
+        `SELECT ${SECRET_COLUMNS}, ${PAYLOAD_COLUMNS}
+         FROM secrets
+         JOIN secret_payloads ON secret_payloads.secret_id = secrets.id
+         WHERE secrets.id = $1 AND ${IS_AVAILABLE}`,
         [id],
       );
       return rows[0] ?? null;

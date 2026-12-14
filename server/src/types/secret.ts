@@ -28,6 +28,7 @@ export type NewSecret = Pick<
 export interface SecretRepository {
   createSecret(newSecret: NewSecret): Promise<Secret>;
   findAvailableSecretById(id: string): Promise<Secret | null>;
+  findAvailableSecretWithPayloadById(id: string): Promise<SecretWithPayload | null>;
   findAvailableSecretByRevokeKeyHash(id: string, revokeKeyHash: Buffer): Promise<Secret | null>;
   consumeView(id: string): Promise<SecretWithPayload | null>;
   revokeSecret(id: string, revokeKeyHash: Buffer): Promise<boolean>;
