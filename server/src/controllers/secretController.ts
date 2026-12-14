@@ -1,4 +1,3 @@
-import type { UUID } from 'node:crypto';
 import type {
   CreateSecretResponseDto,
   RevokeSecretRequestDto,
@@ -8,9 +7,9 @@ import type {
   ViewSecretResponseDto,
 } from '../../../shared/src/secretDto.js';
 import type { SecretController, SecretService, ViewSecretResult } from '../types/secret.js';
+import { isUuid } from '../utils/uuid.js';
 import { validateCreateSecretBody } from '../validators/secretValidator.js';
 
-const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const BEARER_TOKEN_PATTERN = /^Bearer (\S+)$/;
 
 type FailedViewStatus = Exclude<ViewSecretResult['status'], 'viewed'>;
@@ -20,10 +19,6 @@ const HTTP_STATUS_BY_FAILED_VIEW: Record<FailedViewStatus, number> = {
   forbidden: 403,
   wrongPassphrase: 401,
 };
-
-function isUuid(value: string): value is UUID {
-  return UUID_PATTERN.test(value);
-}
 
 function readBearerToken(authorizationHeader: string | undefined): string | null {
   return authorizationHeader?.match(BEARER_TOKEN_PATTERN)?.[1] ?? null;

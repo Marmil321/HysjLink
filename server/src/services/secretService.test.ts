@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { CreateSecretRequestDto } from '../../../shared/src/secretDto.js';
 import type { EncryptionService } from '../types/encryption.js';
 import type {
@@ -92,6 +92,10 @@ describe('secretService', () => {
       encryptionService,
       passphraseService: createPassphraseService(encryptionService),
     });
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
   });
 
   describe('createSecret', () => {
@@ -263,11 +267,13 @@ describe('secretService', () => {
         buildConsumedSecret({ maxViews: 1, viewCount: 1 }),
       );
       secretRepository.deleteSecret.mockRejectedValue(new Error('connection lost'));
+      const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
 
       const result = await secretService.viewSecret(SECRET_ID, OTHER_IP, null);
 
       expect(result).toEqual({ status: 'viewed', content: PLAINTEXT, remainingViews: 0 });
       expect(secretRepository.deleteSecret).toHaveBeenCalledWith(SECRET_ID);
+      expect(consoleError).toHaveBeenCalledWith('Secret deletion failed:', 'Error');
     });
   });
 
