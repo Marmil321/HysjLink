@@ -12,6 +12,8 @@ export const MIN_VIEW_LIMIT = 1;
 export const MAX_VIEW_LIMIT = 10;
 export const MIN_EXPIRY_MINUTES = 1;
 export const MAX_EXPIRY_MINUTES = 7 * 24 * 60;
+export const MIN_PASSPHRASE_LENGTH = 8;
+export const MAX_PASSPHRASE_LENGTH = 128;
 
 type CreateSecretField = keyof CreateSecretRequestDto;
 
@@ -36,6 +38,16 @@ function isValidContent(value: unknown): boolean {
   );
 }
 
+export function isPassphraseWithinMaxLength(value: unknown): value is string | null {
+  return value === null || (typeof value === 'string' && value.length <= MAX_PASSPHRASE_LENGTH);
+}
+
+function isValidPassphrase(value: unknown): boolean {
+  return (
+    isPassphraseWithinMaxLength(value) && (value === null || value.length >= MIN_PASSPHRASE_LENGTH)
+  );
+}
+
 const FIELD_RULES: Record<CreateSecretField, FieldRule> = {
   content: {
     isValid: isValidContent,
@@ -53,6 +65,10 @@ const FIELD_RULES: Record<CreateSecretField, FieldRule> = {
     isValid: (value) => value === null || typeof value === 'string',
     error: 'IP address must be text or left empty',
   },
+  passphrase: {
+    isValid: isValidPassphrase,
+    error: `Enter a passphrase of ${MIN_PASSPHRASE_LENGTH} to ${MAX_PASSPHRASE_LENGTH} characters`,
+  },
 };
 
 const CREATE_SECRET_FIELDS = Object.keys(FIELD_RULES) as CreateSecretField[];
@@ -64,6 +80,7 @@ function toRecord(value: unknown): Record<string, unknown> {
 export function validateCreateSecretRequest(body: unknown): CreateSecretValidation {
   const fields = toRecord(body);
   fields.allowedIp ??= null;
+  fields.passphrase ??= null;
 
   const errors: CreateSecretErrors = {};
   for (const field of CREATE_SECRET_FIELDS) {
@@ -76,6 +93,10 @@ export function validateCreateSecretRequest(body: unknown): CreateSecretValidati
     return { isValid: false, errors };
   }
 
-  const { content, maxViews, expiresInMinutes, allowedIp } = fields as CreateSecretRequestDto;
-  return { isValid: true, request: { content, maxViews, expiresInMinutes, allowedIp } };
+  const { content, maxViews, expiresInMinutes, allowedIp, passphrase } =
+    fields as CreateSecretRequestDto;
+  return {
+    isValid: true,
+    request: { content, maxViews, expiresInMinutes, allowedIp, passphrase },
+  };
 }

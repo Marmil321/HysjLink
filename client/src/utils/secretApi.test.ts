@@ -14,6 +14,7 @@ const CREATE_REQUEST: CreateSecretRequestDto = {
   maxViews: 1,
   expiresInMinutes: 60,
   allowedIp: null,
+  passphrase: null,
 };
 
 const CREATE_RESPONSE: CreateSecretResponseDto = {
@@ -92,14 +93,14 @@ describe('secretApi', () => {
 
   describe('checkSecretAvailability', () => {
     it('checks the secret without caching and returns available', async () => {
-      fetchMock.mockResolvedValue(new Response(null, { status: 204 }));
+      fetchMock.mockResolvedValue(createJsonResponse({ hasPassphrase: false }, 200));
 
       const result = await checkSecretAvailability(SECRET_ID);
 
       expect(fetchMock).toHaveBeenCalledWith(`/api/secrets/${SECRET_ID}/availability`, {
         cache: 'no-store',
       });
-      expect(result).toEqual({ status: 'available' });
+      expect(result).toEqual({ status: 'available', hasPassphrase: false });
     });
 
     it.each([403, 404])('returns not found for status %i', async (status) => {
@@ -123,10 +124,12 @@ describe('secretApi', () => {
     it('requests the secret without caching and returns its content', async () => {
       fetchMock.mockResolvedValue(createJsonResponse(VIEW_RESPONSE, 200));
 
-      const result = await viewSecret(SECRET_ID);
+      const result = await viewSecret(SECRET_ID, null);
 
       expect(fetchMock).toHaveBeenCalledWith(`/api/secrets/${SECRET_ID}/views`, {
         method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ passphrase: null }),
         cache: 'no-store',
       });
       expect(result).toEqual({ status: 'viewed', secret: VIEW_RESPONSE });
@@ -135,7 +138,7 @@ describe('secretApi', () => {
     it('encodes the id so it cannot change the request path', async () => {
       fetchMock.mockResolvedValue(new Response(null, { status: 404 }));
 
-      await viewSecret('../other');
+      await viewSecret('../other', null);
 
       expect(fetchMock).toHaveBeenCalledWith('/api/secrets/..%2Fother/views', expect.anything());
     });
@@ -143,7 +146,7 @@ describe('secretApi', () => {
     it.each([403, 404])('returns not found for status %i', async (status) => {
       fetchMock.mockResolvedValue(new Response(null, { status }));
 
-      const result = await viewSecret(SECRET_ID);
+      const result = await viewSecret(SECRET_ID, null);
 
       expect(result).toEqual({ status: 'notFound' });
     });
@@ -154,7 +157,7 @@ describe('secretApi', () => {
     ])('returns the right message for status %i', async (status, message) => {
       fetchMock.mockResolvedValue(new Response(null, { status }));
 
-      const result = await viewSecret(SECRET_ID);
+      const result = await viewSecret(SECRET_ID, null);
 
       expect(result).toEqual({ status: 'failed', message });
     });

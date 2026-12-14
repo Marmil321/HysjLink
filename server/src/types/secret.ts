@@ -1,8 +1,9 @@
+import type { UUID } from 'node:crypto';
 import type { RequestHandler } from 'express';
 import type { CreateSecretRequestDto } from '../../../shared/src/secretDto.js';
 
 export interface Secret {
-  id: string;
+  id: UUID;
   maxViews: number;
   viewCount: number;
   expiresAt: Date;
@@ -14,9 +15,8 @@ export interface EncryptedPayload {
   encryptedPayload: Buffer;
   iv: Buffer;
   authTag: Buffer;
+  passphraseSalt: Buffer | null;
 }
-
-export type SecretWithPayload = Secret & EncryptedPayload;
 
 export type NewSecret = Pick<
   CreateSecretRequestDto,
@@ -26,11 +26,12 @@ export type NewSecret = Pick<
 
 export interface SecretRepository {
   createSecret(newSecret: NewSecret): Promise<Secret>;
-  findAvailableSecretById(id: string): Promise<Secret | null>;
-  findAvailableSecretByRevokeKeyHash(id: string, revokeKeyHash: Buffer): Promise<Secret | null>;
-  consumeView(id: string): Promise<SecretWithPayload | null>;
-  revokeSecret(id: string, revokeKeyHash: Buffer): Promise<boolean>;
-  deleteSecret(id: string): Promise<void>;
+  findAvailableSecretById(id: UUID): Promise<Secret | null>;
+  findPayloadBySecretId(secretId: UUID): Promise<EncryptedPayload | null>;
+  findAvailableSecretByRevokeKeyHash(id: UUID, revokeKeyHash: Buffer): Promise<Secret | null>;
+  consumeView(id: UUID): Promise<Secret | null>;
+  revokeSecret(id: UUID, revokeKeyHash: Buffer): Promise<boolean>;
+  deleteSecret(id: UUID): Promise<void>;
   deleteUnavailableSecrets(): Promise<number>;
 }
 
@@ -43,16 +44,22 @@ export type SecretStatus = Pick<Secret, 'maxViews' | 'expiresAt'> & {
 
 export type SecretAvailability = 'available' | 'unavailable' | 'forbidden';
 
+export type UnavailableResult = { status: Exclude<SecretAvailability, 'available'> };
+
+export type SecretAvailabilityResult =
+  { status: 'available'; hasPassphrase: boolean } | UnavailableResult;
+
 export type ViewSecretResult =
   | { status: 'viewed'; content: string; remainingViews: number }
-  | { status: Exclude<SecretAvailability, 'available'> };
+  | { status: 'wrongPassphrase' }
+  | UnavailableResult;
 
 export interface SecretService {
   createSecret(input: CreateSecretRequestDto): Promise<CreatedSecret>;
-  checkSecretAvailability(id: string, requesterIp: string): Promise<SecretAvailability>;
-  viewSecret(id: string, requesterIp: string): Promise<ViewSecretResult>;
-  getSecretStatus(id: string, revokeKey: string): Promise<SecretStatus | null>;
-  revokeSecret(id: string, revokeKey: string): Promise<boolean>;
+  checkSecretAvailability(id: UUID, requesterIp: string): Promise<SecretAvailabilityResult>;
+  viewSecret(id: UUID, requesterIp: string, passphrase: string | null): Promise<ViewSecretResult>;
+  getSecretStatus(id: UUID, revokeKey: string): Promise<SecretStatus | null>;
+  revokeSecret(id: UUID, revokeKey: string): Promise<boolean>;
   deleteUnavailableSecrets(): Promise<number>;
 }
 

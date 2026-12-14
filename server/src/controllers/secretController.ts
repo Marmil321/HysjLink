@@ -1,19 +1,24 @@
 import type {
   CreateSecretResponseDto,
   RevokeSecretRequestDto,
+  SecretAvailabilityResponseDto,
   SecretStatusResponseDto,
+  ViewSecretRequestDto,
   ViewSecretResponseDto,
 } from '../../../shared/src/secretDto.js';
-import type { SecretAvailability, SecretController, SecretService } from '../types/secret.js';
+import { isPassphraseWithinMaxLength } from '../../../shared/src/secretValidation.js';
+import type { SecretController, SecretService, ViewSecretResult } from '../types/secret.js';
+import { isUuid } from '../utils/uuid.js';
 import { validateCreateSecretBody } from '../validators/secretValidator.js';
 
-const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const BEARER_TOKEN_PATTERN = /^Bearer (\S+)$/;
 
-const HTTP_STATUS_BY_AVAILABILITY: Record<SecretAvailability, number> = {
-  available: 204,
+type DeniedStatus = Exclude<ViewSecretResult['status'], 'viewed'>;
+
+const HTTP_STATUS_BY_DENIED_STATUS: Record<DeniedStatus, number> = {
   unavailable: 404,
   forbidden: 403,
+  wrongPassphrase: 401,
 };
 
 function readBearerToken(authorizationHeader: string | undefined): string | null {
@@ -44,26 +49,40 @@ export function createSecretController(secretService: SecretService): SecretCont
     async checkSecretAvailability(req, res) {
       res.set('Cache-Control', 'no-store');
       const { id } = req.params;
-      if (!UUID_PATTERN.test(id)) {
+      if (!isUuid(id)) {
         res.sendStatus(404);
         return;
       }
 
       const availability = await secretService.checkSecretAvailability(id, req.ip ?? '');
-      res.sendStatus(HTTP_STATUS_BY_AVAILABILITY[availability]);
+      if (availability.status !== 'available') {
+        res.sendStatus(HTTP_STATUS_BY_DENIED_STATUS[availability.status]);
+        return;
+      }
+
+      const response: SecretAvailabilityResponseDto = {
+        hasPassphrase: availability.hasPassphrase,
+      };
+      res.json(response);
     },
 
     async viewSecret(req, res) {
       res.set('Cache-Control', 'no-store');
       const { id } = req.params;
-      if (!UUID_PATTERN.test(id)) {
+      if (!isUuid(id)) {
         res.sendStatus(404);
         return;
       }
 
-      const result = await secretService.viewSecret(id, req.ip ?? '');
+      const { passphrase = null }: Partial<ViewSecretRequestDto> = req.body ?? {};
+      if (!isPassphraseWithinMaxLength(passphrase)) {
+        res.sendStatus(400);
+        return;
+      }
+
+      const result = await secretService.viewSecret(id, req.ip ?? '', passphrase);
       if (result.status !== 'viewed') {
-        res.sendStatus(HTTP_STATUS_BY_AVAILABILITY[result.status]);
+        res.sendStatus(HTTP_STATUS_BY_DENIED_STATUS[result.status]);
         return;
       }
 
@@ -75,7 +94,7 @@ export function createSecretController(secretService: SecretService): SecretCont
     async getSecretStatus(req, res) {
       res.set('Cache-Control', 'no-store');
       const { id } = req.params;
-      if (!UUID_PATTERN.test(id)) {
+      if (!isUuid(id)) {
         res.sendStatus(404);
         return;
       }
@@ -103,7 +122,7 @@ export function createSecretController(secretService: SecretService): SecretCont
 
     async revokeSecret(req, res) {
       const { id } = req.params;
-      if (!UUID_PATTERN.test(id)) {
+      if (!isUuid(id)) {
         res.sendStatus(404);
         return;
       }

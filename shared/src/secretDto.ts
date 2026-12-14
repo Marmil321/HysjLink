@@ -3,6 +3,7 @@ export type CreateSecretRequestDto = {
   maxViews: number;
   expiresInMinutes: number;
   allowedIp: string | null;
+  passphrase: string | null;
 };
 
 export type CreateSecretResponseDto = {
@@ -21,6 +22,14 @@ export type SecretStatusResponseDto = {
   remainingViews: number;
   expiresAt: string;
   hasIpLock: boolean;
+};
+
+export type SecretAvailabilityResponseDto = {
+  hasPassphrase: boolean;
+};
+
+export type ViewSecretRequestDto = {
+  passphrase: string | null;
 };
 
 export type ViewSecretResponseDto = {

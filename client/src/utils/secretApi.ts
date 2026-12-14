@@ -3,12 +3,15 @@ import type {
   CreateSecretRequestDto,
   CreateSecretResponseDto,
   RevokeSecretRequestDto,
+  SecretAvailabilityResponseDto,
   SecretStatusResponseDto,
+  ViewSecretRequestDto,
   ViewSecretResponseDto,
 } from '../../../shared/src/secretDto';
 
 const SECRETS_ENDPOINT = '/api/secrets';
 const BAD_REQUEST_STATUS = 400;
+const UNAUTHORIZED_STATUS = 401;
 const FORBIDDEN_STATUS = 403;
 const NOT_FOUND_STATUS = 404;
 const TOO_MANY_REQUESTS_STATUS = 429;
@@ -29,10 +32,14 @@ export type CreateSecretResult =
   | { status: 'invalid'; errors: CreateSecretErrors }
   | FailedResult;
 
-export type SecretAvailabilityResult = { status: 'available' } | NotFoundResult | FailedResult;
+export type SecretAvailabilityResult =
+  { status: 'available'; hasPassphrase: boolean } | NotFoundResult | FailedResult;
 
 export type ViewSecretResult =
-  { status: 'viewed'; secret: ViewSecretResponseDto } | NotFoundResult | FailedResult;
+  | { status: 'viewed'; secret: ViewSecretResponseDto }
+  | { status: 'wrongPassphrase' }
+  | NotFoundResult
+  | FailedResult;
 
 export type SecretStatusResult =
   { status: 'found'; secretStatus: SecretStatusResponseDto } | NotFoundResult | FailedResult;
@@ -92,7 +99,8 @@ async function readSecretAvailabilityResponse(
   response: Response,
 ): Promise<SecretAvailabilityResult> {
   if (response.ok) {
-    return { status: 'available' };
+    const { hasPassphrase }: SecretAvailabilityResponseDto = await response.json();
+    return { status: 'available', hasPassphrase };
   }
   return createUnavailableSecretResult(response);
 }
@@ -101,6 +109,9 @@ async function readViewSecretResponse(response: Response): Promise<ViewSecretRes
   if (response.ok) {
     const secret: ViewSecretResponseDto = await response.json();
     return { status: 'viewed', secret };
+  }
+  if (response.status === UNAUTHORIZED_STATUS) {
+    return { status: 'wrongPassphrase' };
   }
   return createUnavailableSecretResult(response);
 }
@@ -132,10 +143,11 @@ export function checkSecretAvailability(id: string): Promise<SecretAvailabilityR
   );
 }
 
-export function viewSecret(id: string): Promise<ViewSecretResult> {
+export function viewSecret(id: string, passphrase: string | null): Promise<ViewSecretResult> {
+  const request: ViewSecretRequestDto = { passphrase };
   return requestSecretApi(
     `${createSecretPath(id)}/views`,
-    { method: 'POST', cache: 'no-store' },
+    { ...createJsonPostInit(request), cache: 'no-store' },
     readViewSecretResponse,
   );
 }

@@ -36,6 +36,8 @@ export function SecretForm({ onCreate }: SecretFormProps) {
   const [expiry, setExpiry] = useState<ExpirySelection>(DEFAULT_EXPIRY);
   const [hasIpLock, setHasIpLock] = useState(false);
   const [allowedIp, setAllowedIp] = useState('');
+  const [hasPassphrase, setHasPassphrase] = useState(false);
+  const [passphrase, setPassphrase] = useState('');
   const [errors, setErrors] = useState<CreateSecretErrors>({});
   const [failureMessage, setFailureMessage] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -49,6 +51,7 @@ export function SecretForm({ onCreate }: SecretFormProps) {
       maxViews,
       expiresInMinutes: toExpiresInMinutes(expiry),
       allowedIp: hasIpLock ? allowedIp.trim() : null,
+      passphrase: hasPassphrase ? passphrase : null,
     });
     if (!validation.isValid) {
       setErrors(validation.errors);
@@ -121,6 +124,23 @@ export function SecretForm({ onCreate }: SecretFormProps) {
             autoComplete="off"
             value={allowedIp}
             onChange={(event) => setAllowedIp(event.target.value)}
+          />
+        )}
+        <Toggle
+          label="Require a passphrase"
+          checked={hasPassphrase}
+          onChange={(event) => setHasPassphrase(event.target.checked)}
+        />
+        {hasPassphrase && (
+          <InputField
+            label="Passphrase"
+            hint="Share it separately from the link, for example by phone"
+            error={errors.passphrase}
+            type="password"
+            spellCheck={false}
+            autoComplete="new-password"
+            value={passphrase}
+            onChange={(event) => setPassphrase(event.target.value)}
           />
         )}
       </fieldset>

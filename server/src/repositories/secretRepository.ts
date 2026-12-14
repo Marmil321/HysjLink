@@ -1,5 +1,6 @@
+import type { UUID } from 'node:crypto';
 import type { DatabaseClient } from '../db/pool.js';
-import type { NewSecret, Secret, SecretRepository, SecretWithPayload } from '../types/secret.js';
+import type { EncryptedPayload, NewSecret, Secret, SecretRepository } from '../types/secret.js';
 
 const SECRET_COLUMNS = `
   id,
@@ -12,7 +13,8 @@ const SECRET_COLUMNS = `
 const PAYLOAD_COLUMNS = `
   encrypted_payload AS "encryptedPayload",
   iv,
-  auth_tag AS "authTag"`;
+  auth_tag AS "authTag",
+  passphrase_salt AS "passphraseSalt"`;
 
 const IS_WITHIN_LIMITS = 'view_count < max_views AND expires_at > now()';
 const IS_AVAILABLE = `${IS_WITHIN_LIMITS} AND revoked_at IS NULL`;
@@ -28,6 +30,7 @@ export function createSecretRepository(db: DatabaseClient): SecretRepository {
         encryptedPayload,
         iv,
         authTag,
+        passphraseSalt,
       } = newSecret;
       const { rows } = await db.query<Secret>(
         `WITH inserted_secret AS (
@@ -36,16 +39,25 @@ export function createSecretRepository(db: DatabaseClient): SecretRepository {
            RETURNING ${SECRET_COLUMNS}
          ),
          inserted_payload AS (
-           INSERT INTO secret_payloads (secret_id, encrypted_payload, iv, auth_tag)
-           SELECT id, $5, $6, $7 FROM inserted_secret
+           INSERT INTO secret_payloads (secret_id, encrypted_payload, iv, auth_tag, passphrase_salt)
+           SELECT id, $5, $6, $7, $8 FROM inserted_secret
          )
          SELECT * FROM inserted_secret`,
-        [maxViews, expiresInMinutes, allowedIp, revokeKeyHash, encryptedPayload, iv, authTag],
+        [
+          maxViews,
+          expiresInMinutes,
+          allowedIp,
+          revokeKeyHash,
+          encryptedPayload,
+          iv,
+          authTag,
+          passphraseSalt,
+        ],
       );
       return rows[0];
     },
 
-    async findAvailableSecretById(id: string) {
+    async findAvailableSecretById(id: UUID) {
       const { rows } = await db.query<Secret>(
         `SELECT ${SECRET_COLUMNS} FROM secrets WHERE id = $1 AND ${IS_AVAILABLE}`,
         [id],
@@ -53,7 +65,15 @@ export function createSecretRepository(db: DatabaseClient): SecretRepository {
       return rows[0] ?? null;
     },
 
-    async findAvailableSecretByRevokeKeyHash(id: string, revokeKeyHash: Buffer) {
+    async findPayloadBySecretId(secretId: UUID) {
+      const { rows } = await db.query<EncryptedPayload>(
+        `SELECT ${PAYLOAD_COLUMNS} FROM secret_payloads WHERE secret_id = $1`,
+        [secretId],
+      );
+      return rows[0] ?? null;
+    },
+
+    async findAvailableSecretByRevokeKeyHash(id: UUID, revokeKeyHash: Buffer) {
       const { rows } = await db.query<Secret>(
         `SELECT ${SECRET_COLUMNS}
          FROM secrets
@@ -63,23 +83,18 @@ export function createSecretRepository(db: DatabaseClient): SecretRepository {
       return rows[0] ?? null;
     },
 
-    async consumeView(id: string) {
-      const { rows } = await db.query<SecretWithPayload>(
-        `WITH consumed_secret AS (
-           UPDATE secrets
-           SET view_count = view_count + 1
-           WHERE id = $1 AND ${IS_AVAILABLE}
-           RETURNING ${SECRET_COLUMNS}
-         )
-         SELECT consumed_secret.*, ${PAYLOAD_COLUMNS}
-         FROM consumed_secret
-         JOIN secret_payloads ON secret_payloads.secret_id = consumed_secret.id`,
+    async consumeView(id: UUID) {
+      const { rows } = await db.query<Secret>(
+        `UPDATE secrets
+         SET view_count = view_count + 1
+         WHERE id = $1 AND ${IS_AVAILABLE}
+         RETURNING ${SECRET_COLUMNS}`,
         [id],
       );
       return rows[0] ?? null;
     },
 
-    async revokeSecret(id: string, revokeKeyHash: Buffer) {
+    async revokeSecret(id: UUID, revokeKeyHash: Buffer) {
       const { rowCount } = await db.query(
         `WITH revoked_secret AS (
            UPDATE secrets
@@ -97,7 +112,7 @@ export function createSecretRepository(db: DatabaseClient): SecretRepository {
       return rowCount === 1;
     },
 
-    async deleteSecret(id: string) {
+    async deleteSecret(id: UUID) {
       await db.query('DELETE FROM secrets WHERE id = $1', [id]);
     },
 
