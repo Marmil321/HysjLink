@@ -63,7 +63,7 @@ const FIELD_RULES: Record<CreateSecretField, FieldRule> = {
   },
   passphrase: {
     isValid: isValidPassphrase,
-    error: `Passphrase must be at most ${MAX_PASSPHRASE_LENGTH} characters or left empty`,
+    error: `Enter a passphrase of at most ${MAX_PASSPHRASE_LENGTH} characters`,
   },
 };
 
