@@ -9,6 +9,7 @@ import type {
   CreateSecretRequestDto,
   CreateSecretResponseDto,
   RevokeSecretRequestDto,
+  ViewSecretRequestDto,
   ViewSecretResponseDto,
 } from '../../../shared/src/secretDto.js';
 import { createApp } from '../app.js';
@@ -26,6 +27,8 @@ const LOOPBACK_IP = '127.0.0.1';
 const OTHER_IP = '203.0.113.7';
 const UNKNOWN_SECRET_ID = '3f8b1c2e-6d4a-4b7e-9c1f-2a5d8e7b6c40';
 const PLAINTEXT = 'sk-integration-test-key';
+const PASSPHRASE = 'correct horse battery staple';
+const WRONG_PASSPHRASE = 'wrong horse battery staple';
 
 const allowEveryRequest: RequestHandler = (_req, _res, next) => next();
 
@@ -101,8 +104,13 @@ describe('secret routes', () => {
     return rows[0].viewCount;
   }
 
-  function viewSecret(id: string): Promise<Response> {
-    return fetch(`${baseUrl}/${id}/views`, { method: 'POST' });
+  function viewSecret(id: string, passphrase: string | null = null): Promise<Response> {
+    const request: ViewSecretRequestDto = { passphrase };
+    return fetch(`${baseUrl}/${id}/views`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(request),
+    });
   }
 
   function revokeSecret(id: string, body: Partial<RevokeSecretRequestDto>): Promise<Response> {
@@ -157,6 +165,14 @@ describe('secret routes', () => {
       expect(response.status).toBe(400);
       expect(await response.json()).toEqual({ errors: { allowedIp: 'Enter a valid IP address' } });
     });
+
+    it('rejects a passphrase that is too short', async () => {
+      const response = await postSecret({ ...DEFAULT_CREATE_REQUEST, passphrase: 'short' });
+
+      expect(response.status).toBe(400);
+      const { errors } = await response.json();
+      expect(Object.keys(errors)).toEqual(['passphrase']);
+    });
   });
 
   describe('GET /api/secrets/:id/availability', () => {
@@ -169,6 +185,15 @@ describe('secret routes', () => {
       expect(await response.json()).toEqual({ hasPassphrase: false });
       expect(response.headers.get('Cache-Control')).toBe('no-store');
       expect(await findViewCount(id)).toBe(0);
+    });
+
+    it('tells the requester when the secret needs a passphrase', async () => {
+      const { id } = await createSecret({ passphrase: PASSPHRASE });
+
+      const response = await checkSecretAvailability(id);
+
+      expect(response.status).toBe(200);
+      expect(await response.json()).toEqual({ hasPassphrase: true });
     });
 
     it('returns 403 when the requester IP does not match', async () => {
@@ -251,6 +276,39 @@ describe('secret routes', () => {
 
       expect(response.status).toBe(403);
       expect(await findViewCount(id)).toBe(0);
+    });
+
+    it.each([
+      ['a wrong passphrase', WRONG_PASSPHRASE],
+      ['no passphrase', null],
+    ])('returns 401 without using a view for %s', async (_label, passphrase) => {
+      const { id } = await createSecret({ passphrase: PASSPHRASE });
+
+      const response = await viewSecret(id, passphrase);
+
+      expect(response.status).toBe(401);
+      expect(await findViewCount(id)).toBe(0);
+    });
+
+    it('opens a protected secret with the right passphrase after a wrong try', async () => {
+      const { id } = await createSecret({ maxViews: 2, passphrase: PASSPHRASE });
+      await viewSecret(id, WRONG_PASSPHRASE);
+
+      const response = await viewSecret(id, PASSPHRASE);
+
+      expect(response.status).toBe(200);
+      const body: ViewSecretResponseDto = await response.json();
+      expect(body).toEqual({ content: PLAINTEXT, remainingViews: 1 });
+    });
+
+    it('returns 400 when the passphrase is not text', async () => {
+      const response = await fetch(`${baseUrl}/${UNKNOWN_SECRET_ID}/views`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ passphrase: 42 }),
+      });
+
+      expect(response.status).toBe(400);
     });
 
     it.each([

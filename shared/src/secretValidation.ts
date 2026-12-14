@@ -12,6 +12,7 @@ export const MIN_VIEW_LIMIT = 1;
 export const MAX_VIEW_LIMIT = 10;
 export const MIN_EXPIRY_MINUTES = 1;
 export const MAX_EXPIRY_MINUTES = 7 * 24 * 60;
+export const MIN_PASSPHRASE_LENGTH = 8;
 export const MAX_PASSPHRASE_LENGTH = 128;
 
 type CreateSecretField = keyof CreateSecretRequestDto;
@@ -40,7 +41,9 @@ function isValidContent(value: unknown): boolean {
 function isValidPassphrase(value: unknown): boolean {
   return (
     value === null ||
-    (typeof value === 'string' && value.length > 0 && value.length <= MAX_PASSPHRASE_LENGTH)
+    (typeof value === 'string' &&
+      value.length >= MIN_PASSPHRASE_LENGTH &&
+      value.length <= MAX_PASSPHRASE_LENGTH)
   );
 }
 
@@ -63,7 +66,7 @@ const FIELD_RULES: Record<CreateSecretField, FieldRule> = {
   },
   passphrase: {
     isValid: isValidPassphrase,
-    error: `Enter a passphrase of at most ${MAX_PASSPHRASE_LENGTH} characters`,
+    error: `Enter a passphrase of ${MIN_PASSPHRASE_LENGTH} to ${MAX_PASSPHRASE_LENGTH} characters`,
   },
 };
 

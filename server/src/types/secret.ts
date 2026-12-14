@@ -18,8 +18,6 @@ export interface EncryptedPayload {
   passphraseSalt: Buffer | null;
 }
 
-export type SecretWithPayload = Secret & EncryptedPayload;
-
 export type NewSecret = Pick<
   CreateSecretRequestDto,
   'maxViews' | 'expiresInMinutes' | 'allowedIp'
@@ -31,7 +29,7 @@ export interface SecretRepository {
   findAvailableSecretById(id: UUID): Promise<Secret | null>;
   findPayloadBySecretId(secretId: UUID): Promise<EncryptedPayload | null>;
   findAvailableSecretByRevokeKeyHash(id: UUID, revokeKeyHash: Buffer): Promise<Secret | null>;
-  consumeView(id: UUID): Promise<SecretWithPayload | null>;
+  consumeView(id: UUID): Promise<Secret | null>;
   revokeSecret(id: UUID, revokeKeyHash: Buffer): Promise<boolean>;
   deleteSecret(id: UUID): Promise<void>;
   deleteUnavailableSecrets(): Promise<number>;

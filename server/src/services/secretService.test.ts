@@ -2,13 +2,7 @@ import { createHash } from 'node:crypto';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { CreateSecretRequestDto } from '../../../shared/src/secretDto.js';
 import type { EncryptionService } from '../types/encryption.js';
-import type {
-  EncryptedPayload,
-  Secret,
-  SecretRepository,
-  SecretService,
-  SecretWithPayload,
-} from '../types/secret.js';
+import type { EncryptedPayload, Secret, SecretRepository, SecretService } from '../types/secret.js';
 import { createPassphraseService } from './passphraseService.js';
 import { createSecretService } from './secretService.js';
 
@@ -36,6 +30,13 @@ const ENCRYPTED_PAYLOAD: EncryptedPayload = {
   passphraseSalt: null,
 };
 
+const PROTECTED_PAYLOAD: EncryptedPayload = {
+  ...ENCRYPTED_PAYLOAD,
+  passphraseSalt: Buffer.alloc(16),
+};
+
+const PASSPHRASE = 'correct horse battery staple';
+
 function hashWithSha256(value: string): Buffer {
   return createHash('sha256').update(value).digest();
 }
@@ -52,8 +53,8 @@ function buildSecret(overrides: Partial<Secret> = {}): Secret {
   };
 }
 
-function buildConsumedSecret(overrides: Partial<Secret> = {}): SecretWithPayload {
-  return { ...buildSecret({ viewCount: 1, ...overrides }), ...ENCRYPTED_PAYLOAD };
+function buildConsumedSecret(overrides: Partial<Secret> = {}): Secret {
+  return buildSecret({ viewCount: 1, ...overrides });
 }
 
 function createFakeSecretRepository() {
@@ -169,6 +170,15 @@ describe('secretService', () => {
       expect(availability).toEqual({ status: 'available', hasPassphrase: false });
     });
 
+    it('tells the requester when the secret needs a passphrase', async () => {
+      secretRepository.findAvailableSecretById.mockResolvedValue(buildSecret());
+      secretRepository.findPayloadBySecretId.mockResolvedValue(PROTECTED_PAYLOAD);
+
+      const availability = await secretService.checkSecretAvailability(SECRET_ID, OTHER_IP);
+
+      expect(availability).toEqual({ status: 'available', hasPassphrase: true });
+    });
+
     it('never uses a view or decrypts the content', async () => {
       secretRepository.findAvailableSecretById.mockResolvedValue(buildSecret());
 
@@ -247,6 +257,33 @@ describe('secretService', () => {
       expect(encryptionService.decrypt).toHaveBeenCalledWith(ENCRYPTED_PAYLOAD);
       expect(result).toEqual({ status: 'viewed', content: PLAINTEXT, remainingViews: 2 });
       expect(secretRepository.deleteSecret).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      ['a wrong passphrase', 'wrong horse battery staple'],
+      ['no passphrase', null],
+    ])('returns wrongPassphrase without using a view for %s', async (_label, passphrase) => {
+      secretRepository.findAvailableSecretById.mockResolvedValue(buildSecret());
+      secretRepository.findPayloadBySecretId.mockResolvedValue(PROTECTED_PAYLOAD);
+      encryptionService.decrypt.mockImplementation(() => {
+        throw new Error('Unsupported state or unable to authenticate data');
+      });
+
+      const result = await secretService.viewSecret(SECRET_ID, OTHER_IP, passphrase);
+
+      expect(result).toEqual({ status: 'wrongPassphrase' });
+      expect(secretRepository.consumeView).not.toHaveBeenCalled();
+    });
+
+    it('decrypts a protected secret with the given passphrase and uses a view', async () => {
+      secretRepository.findAvailableSecretById.mockResolvedValue(buildSecret());
+      secretRepository.findPayloadBySecretId.mockResolvedValue(PROTECTED_PAYLOAD);
+      secretRepository.consumeView.mockResolvedValue(buildConsumedSecret());
+
+      const result = await secretService.viewSecret(SECRET_ID, OTHER_IP, PASSPHRASE);
+
+      expect(encryptionService.decrypt).toHaveBeenCalledWith(PROTECTED_PAYLOAD, PASSPHRASE);
+      expect(result).toEqual({ status: 'viewed', content: PLAINTEXT, remainingViews: 2 });
     });
 
     it('deletes the secret after its last view', async () => {

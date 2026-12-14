@@ -1,12 +1,6 @@
 import type { UUID } from 'node:crypto';
 import type { DatabaseClient } from '../db/pool.js';
-import type {
-  EncryptedPayload,
-  NewSecret,
-  Secret,
-  SecretRepository,
-  SecretWithPayload,
-} from '../types/secret.js';
+import type { EncryptedPayload, NewSecret, Secret, SecretRepository } from '../types/secret.js';
 
 const SECRET_COLUMNS = `
   id,
@@ -90,16 +84,11 @@ export function createSecretRepository(db: DatabaseClient): SecretRepository {
     },
 
     async consumeView(id: UUID) {
-      const { rows } = await db.query<SecretWithPayload>(
-        `WITH consumed_secret AS (
-           UPDATE secrets
-           SET view_count = view_count + 1
-           WHERE id = $1 AND ${IS_AVAILABLE}
-           RETURNING ${SECRET_COLUMNS}
-         )
-         SELECT consumed_secret.*, ${PAYLOAD_COLUMNS}
-         FROM consumed_secret
-         JOIN secret_payloads ON secret_payloads.secret_id = consumed_secret.id`,
+      const { rows } = await db.query<Secret>(
+        `UPDATE secrets
+         SET view_count = view_count + 1
+         WHERE id = $1 AND ${IS_AVAILABLE}
+         RETURNING ${SECRET_COLUMNS}`,
         [id],
       );
       return rows[0] ?? null;
