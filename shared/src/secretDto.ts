@@ -24,6 +24,14 @@ export type SecretStatusResponseDto = {
   hasIpLock: boolean;
 };
 
+export type SecretAvailabilityResponseDto = {
+  hasPassphrase: boolean;
+};
+
+export type ViewSecretRequestDto = {
+  passphrase: string | null;
+};
+
 export type ViewSecretResponseDto = {
   content: string;
   remainingViews: number;

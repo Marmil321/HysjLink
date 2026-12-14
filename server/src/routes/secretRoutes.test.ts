@@ -160,12 +160,13 @@ describe('secret routes', () => {
   });
 
   describe('GET /api/secrets/:id/availability', () => {
-    it('returns 204 without using a view when the secret can be opened', async () => {
+    it('returns 200 without using a view when the secret can be opened', async () => {
       const { id } = await createSecret({ allowedIp: LOOPBACK_IP });
 
       const response = await checkSecretAvailability(id);
 
-      expect(response.status).toBe(204);
+      expect(response.status).toBe(200);
+      expect(await response.json()).toEqual({ hasPassphrase: false });
       expect(response.headers.get('Cache-Control')).toBe('no-store');
       expect(await findViewCount(id)).toBe(0);
     });

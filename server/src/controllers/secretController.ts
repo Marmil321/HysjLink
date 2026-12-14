@@ -1,19 +1,23 @@
 import type {
   CreateSecretResponseDto,
   RevokeSecretRequestDto,
+  SecretAvailabilityResponseDto,
   SecretStatusResponseDto,
+  ViewSecretRequestDto,
   ViewSecretResponseDto,
 } from '../../../shared/src/secretDto.js';
-import type { SecretAvailability, SecretController, SecretService } from '../types/secret.js';
+import type { SecretController, SecretService, ViewSecretResult } from '../types/secret.js';
 import { validateCreateSecretBody } from '../validators/secretValidator.js';
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const BEARER_TOKEN_PATTERN = /^Bearer (\S+)$/;
 
-const HTTP_STATUS_BY_AVAILABILITY: Record<SecretAvailability, number> = {
-  available: 204,
+type FailedViewStatus = Exclude<ViewSecretResult['status'], 'viewed'>;
+
+const HTTP_STATUS_BY_FAILED_VIEW: Record<FailedViewStatus, number> = {
   unavailable: 404,
   forbidden: 403,
+  wrongPassphrase: 401,
 };
 
 function readBearerToken(authorizationHeader: string | undefined): string | null {
@@ -50,7 +54,15 @@ export function createSecretController(secretService: SecretService): SecretCont
       }
 
       const availability = await secretService.checkSecretAvailability(id, req.ip ?? '');
-      res.sendStatus(HTTP_STATUS_BY_AVAILABILITY[availability]);
+      if (availability.status !== 'available') {
+        res.sendStatus(HTTP_STATUS_BY_FAILED_VIEW[availability.status]);
+        return;
+      }
+
+      const response: SecretAvailabilityResponseDto = {
+        hasPassphrase: availability.hasPassphrase,
+      };
+      res.json(response);
     },
 
     async viewSecret(req, res) {
@@ -61,9 +73,15 @@ export function createSecretController(secretService: SecretService): SecretCont
         return;
       }
 
-      const result = await secretService.viewSecret(id, req.ip ?? '');
+      const { passphrase = null }: Partial<ViewSecretRequestDto> = req.body ?? {};
+      if (passphrase !== null && typeof passphrase !== 'string') {
+        res.sendStatus(400);
+        return;
+      }
+
+      const result = await secretService.viewSecret(id, req.ip ?? '', passphrase);
       if (result.status !== 'viewed') {
-        res.sendStatus(HTTP_STATUS_BY_AVAILABILITY[result.status]);
+        res.sendStatus(HTTP_STATUS_BY_FAILED_VIEW[result.status]);
         return;
       }
 
