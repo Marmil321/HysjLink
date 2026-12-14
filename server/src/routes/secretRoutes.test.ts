@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import { once } from 'node:events';
 import type { Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
+import { Router } from 'express';
 import type { RequestHandler } from 'express';
 import type { Pool } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -63,7 +64,7 @@ describe('secret routes', () => {
       allowEveryRequest,
     );
 
-    server = createApp(secretRoutes, 0).listen(0, LOOPBACK_IP);
+    server = createApp(secretRoutes, Router(), 0).listen(0, LOOPBACK_IP);
     await once(server, 'listening');
     const { port } = server.address() as AddressInfo;
     baseUrl = `http://${LOOPBACK_IP}:${port}/api/secrets`;

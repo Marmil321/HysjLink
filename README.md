@@ -9,6 +9,8 @@ Generate links to send encrypted secrets or API keys.
 
 Instead of pasting an API key or password into a chat, you create a link that can only be opened a limited number of times, expires after a set time, and can be locked to one IP address. No user accounts are needed.
 
+HysjLink is a self-hosted web app, not a SaaS: you run it on your own server, so secrets never leave your infrastructure.
+
 ## Features
 
 - Text secrets up to 10 KB
@@ -60,7 +62,7 @@ Requires Node.js 22 and a running PostgreSQL server.
 4. Build and start the API:
 
    ```bash
-   npm run build && npm start
+   npm run build:backend && npm run start:backend
    ```
 
 5. In another terminal, start the frontend (it proxies `/api` to the API):
@@ -69,18 +71,29 @@ Requires Node.js 22 and a running PostgreSQL server.
    npm run dev:client
    ```
 
+## Self-hosting
+
+Follow steps 1 and 2 above, then build and start the whole app:
+
+```bash
+npm run build && npm start
+```
+
+`build` builds the API and the frontend. `start` creates the database if needed, runs the migrations and starts the server. The API also serves the frontend, so the whole app is available at `http://localhost:3000` (or the `PORT` you set). In production, put it behind a reverse proxy with HTTPS.
+
 ## Scripts
 
-| Script                                       | Description                       |
-| -------------------------------------------- | --------------------------------- |
-| `npm run build` / `npm start`                | Build and start the API           |
-| `npm run dev:client`                         | Start the Vite dev server         |
-| `npm run build:client`                       | Type-check and build the frontend |
-| `npm test`                                   | Run unit and integration tests    |
-| `npm run lint` / `npm run lint:fix`          | Lint the code                     |
-| `npm run format` / `npm run format:check`    | Format with Prettier              |
-| `npm run db:migrate` / `npm run db:rollback` | Apply or roll back migrations     |
-| `npm run db:status`                          | Show migration status             |
+| Script                                            | Description                       |
+| ------------------------------------------------- | --------------------------------- |
+| `npm run build` / `npm start`                     | Build and start the whole app     |
+| `npm run build:backend` / `npm run start:backend` | Build and start the API           |
+| `npm run dev:client`                              | Start the Vite dev server         |
+| `npm run build:client`                            | Type-check and build the frontend |
+| `npm test`                                        | Run unit and integration tests    |
+| `npm run lint` / `npm run lint:fix`               | Lint the code                     |
+| `npm run format` / `npm run format:check`         | Format with Prettier              |
+| `npm run db:migrate` / `npm run db:rollback`      | Apply or roll back migrations     |
+| `npm run db:status`                               | Show migration status             |
 
 ## API
 
