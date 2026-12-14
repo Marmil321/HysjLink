@@ -14,6 +14,7 @@ const CREATE_REQUEST: CreateSecretRequestDto = {
   maxViews: 1,
   expiresInMinutes: 60,
   allowedIp: null,
+  passphrase: null,
 };
 
 const CREATE_RESPONSE: CreateSecretResponseDto = {

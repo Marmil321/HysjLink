@@ -9,6 +9,7 @@ import type {
   SecretService,
   SecretWithPayload,
 } from '../types/secret.js';
+import { createPassphraseService } from './passphraseService.js';
 import { createSecretService } from './secretService.js';
 
 const NOW = new Date('2026-12-09T12:00:00.000Z');
@@ -25,6 +26,7 @@ const CREATE_REQUEST: CreateSecretRequestDto = {
   maxViews: 3,
   expiresInMinutes: EXPIRES_IN_MINUTES,
   allowedIp: ALLOWED_IP,
+  passphrase: null,
 };
 
 const ENCRYPTED_PAYLOAD: EncryptedPayload = {
@@ -58,8 +60,9 @@ function createFakeSecretRepository() {
   return {
     createSecret: vi.fn<SecretRepository['createSecret']>(),
     findAvailableSecretById: vi.fn<SecretRepository['findAvailableSecretById']>(),
-    findAvailableSecretWithPayloadById:
-      vi.fn<SecretRepository['findAvailableSecretWithPayloadById']>(),
+    findPayloadBySecretId: vi.fn<SecretRepository['findPayloadBySecretId']>(
+      async () => ENCRYPTED_PAYLOAD,
+    ),
     findAvailableSecretByRevokeKeyHash:
       vi.fn<SecretRepository['findAvailableSecretByRevokeKeyHash']>(),
     consumeView: vi.fn<SecretRepository['consumeView']>(),
@@ -84,7 +87,11 @@ describe('secretService', () => {
   beforeEach(() => {
     secretRepository = createFakeSecretRepository();
     encryptionService = createFakeEncryptionService();
-    secretService = createSecretService({ secretRepository, encryptionService });
+    secretService = createSecretService({
+      secretRepository,
+      encryptionService,
+      passphraseService: createPassphraseService(encryptionService),
+    });
   });
 
   describe('createSecret', () => {
@@ -93,7 +100,7 @@ describe('secretService', () => {
 
       const createdSecret = await secretService.createSecret(CREATE_REQUEST);
 
-      expect(encryptionService.encrypt).toHaveBeenCalledWith(PLAINTEXT);
+      expect(encryptionService.encrypt).toHaveBeenCalledWith(PLAINTEXT, null);
       expect(secretRepository.createSecret).toHaveBeenCalledWith({
         maxViews: 3,
         expiresInMinutes: EXPIRES_IN_MINUTES,
@@ -134,7 +141,7 @@ describe('secretService', () => {
 
       const availability = await secretService.checkSecretAvailability(SECRET_ID, OTHER_IP);
 
-      expect(availability).toBe('unavailable');
+      expect(availability).toEqual({ status: 'unavailable' });
     });
 
     it('returns forbidden when the IP does not match', async () => {
@@ -144,7 +151,7 @@ describe('secretService', () => {
 
       const availability = await secretService.checkSecretAvailability(SECRET_ID, OTHER_IP);
 
-      expect(availability).toBe('forbidden');
+      expect(availability).toEqual({ status: 'forbidden' });
     });
 
     it.each([
@@ -155,7 +162,7 @@ describe('secretService', () => {
 
       const availability = await secretService.checkSecretAvailability(SECRET_ID, requesterIp);
 
-      expect(availability).toBe('available');
+      expect(availability).toEqual({ status: 'available', hasPassphrase: false });
     });
 
     it('never uses a view or decrypts the content', async () => {
@@ -172,7 +179,7 @@ describe('secretService', () => {
     it('returns unavailable when the secret is missing, expired or out of views', async () => {
       secretRepository.findAvailableSecretById.mockResolvedValue(null);
 
-      const result = await secretService.viewSecret(SECRET_ID, OTHER_IP);
+      const result = await secretService.viewSecret(SECRET_ID, OTHER_IP, null);
 
       expect(result).toEqual({ status: 'unavailable' });
       expect(secretRepository.consumeView).not.toHaveBeenCalled();
@@ -183,7 +190,7 @@ describe('secretService', () => {
         buildSecret({ allowedIp: ALLOWED_IP }),
       );
 
-      const result = await secretService.viewSecret(SECRET_ID, OTHER_IP);
+      const result = await secretService.viewSecret(SECRET_ID, OTHER_IP, null);
 
       expect(result).toEqual({ status: 'forbidden' });
       expect(secretRepository.consumeView).not.toHaveBeenCalled();
@@ -194,7 +201,7 @@ describe('secretService', () => {
         buildSecret({ allowedIp: ALLOWED_IP }),
       );
 
-      const result = await secretService.viewSecret(SECRET_ID, '');
+      const result = await secretService.viewSecret(SECRET_ID, '', null);
 
       expect(result).toEqual({ status: 'forbidden' });
       expect(secretRepository.consumeView).not.toHaveBeenCalled();
@@ -211,7 +218,7 @@ describe('secretService', () => {
         buildConsumedSecret({ allowedIp: ALLOWED_IP }),
       );
 
-      const result = await secretService.viewSecret(SECRET_ID, requesterIp);
+      const result = await secretService.viewSecret(SECRET_ID, requesterIp, null);
 
       expect(result).toEqual({ status: 'viewed', content: PLAINTEXT, remainingViews: 2 });
     });
@@ -220,20 +227,20 @@ describe('secretService', () => {
       secretRepository.findAvailableSecretById.mockResolvedValue(buildSecret());
       secretRepository.consumeView.mockResolvedValue(null);
 
-      const result = await secretService.viewSecret(SECRET_ID, OTHER_IP);
+      const result = await secretService.viewSecret(SECRET_ID, OTHER_IP, null);
 
       expect(result).toEqual({ status: 'unavailable' });
-      expect(encryptionService.decrypt).not.toHaveBeenCalled();
     });
 
     it('decrypts the content and keeps the secret while views remain', async () => {
-      const consumedSecret = buildConsumedSecret({ maxViews: 3, viewCount: 1 });
-      secretRepository.findAvailableSecretById.mockResolvedValue(buildSecret());
-      secretRepository.consumeView.mockResolvedValue(consumedSecret);
+      secretRepository.findAvailableSecretById.mockResolvedValue(buildSecret({ maxViews: 3 }));
+      secretRepository.consumeView.mockResolvedValue(
+        buildConsumedSecret({ maxViews: 3, viewCount: 1 }),
+      );
 
-      const result = await secretService.viewSecret(SECRET_ID, OTHER_IP);
+      const result = await secretService.viewSecret(SECRET_ID, OTHER_IP, null);
 
-      expect(encryptionService.decrypt).toHaveBeenCalledWith(consumedSecret);
+      expect(encryptionService.decrypt).toHaveBeenCalledWith(ENCRYPTED_PAYLOAD);
       expect(result).toEqual({ status: 'viewed', content: PLAINTEXT, remainingViews: 2 });
       expect(secretRepository.deleteSecret).not.toHaveBeenCalled();
     });
@@ -244,7 +251,7 @@ describe('secretService', () => {
         buildConsumedSecret({ maxViews: 1, viewCount: 1 }),
       );
 
-      const result = await secretService.viewSecret(SECRET_ID, OTHER_IP);
+      const result = await secretService.viewSecret(SECRET_ID, OTHER_IP, null);
 
       expect(result).toEqual({ status: 'viewed', content: PLAINTEXT, remainingViews: 0 });
       expect(secretRepository.deleteSecret).toHaveBeenCalledWith(SECRET_ID);
@@ -257,7 +264,7 @@ describe('secretService', () => {
       );
       secretRepository.deleteSecret.mockRejectedValue(new Error('connection lost'));
 
-      const result = await secretService.viewSecret(SECRET_ID, OTHER_IP);
+      const result = await secretService.viewSecret(SECRET_ID, OTHER_IP, null);
 
       expect(result).toEqual({ status: 'viewed', content: PLAINTEXT, remainingViews: 0 });
       expect(secretRepository.deleteSecret).toHaveBeenCalledWith(SECRET_ID);

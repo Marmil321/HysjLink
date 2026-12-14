@@ -17,6 +17,7 @@ import { createSecretController } from '../controllers/secretController.js';
 import { createPool } from '../db/pool.js';
 import { createSecretRepository } from '../repositories/secretRepository.js';
 import { createEncryptionService } from '../services/encryptionService.js';
+import { createPassphraseService } from '../services/passphraseService.js';
 import { createSecretService } from '../services/secretService.js';
 import { createSecretRoutes } from './secretRoutes.js';
 
@@ -33,6 +34,7 @@ const DEFAULT_CREATE_REQUEST: CreateSecretRequestDto = {
   maxViews: 1,
   expiresInMinutes: 60,
   allowedIp: null,
+  passphrase: null,
 };
 
 describe('secret routes', () => {
@@ -46,9 +48,11 @@ describe('secret routes', () => {
     const { databaseUrl, encryptionKey } = loadServerConfig(process.env);
     pool = createPool(databaseUrl);
 
+    const encryptionService = createEncryptionService(encryptionKey);
     const secretService = createSecretService({
       secretRepository: createSecretRepository(pool),
-      encryptionService: createEncryptionService(encryptionKey),
+      encryptionService,
+      passphraseService: createPassphraseService(encryptionService),
     });
     const secretRoutes = createSecretRoutes(
       createSecretController(secretService),
