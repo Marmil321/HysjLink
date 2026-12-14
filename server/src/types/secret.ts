@@ -14,6 +14,7 @@ export interface EncryptedPayload {
   encryptedPayload: Buffer;
   iv: Buffer;
   authTag: Buffer;
+  passphraseSalt: Buffer | null;
 }
 
 export type SecretWithPayload = Secret & EncryptedPayload;

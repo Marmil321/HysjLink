@@ -54,7 +54,7 @@ describe('encryptionService', () => {
     expect(firstPayload.encryptedPayload.equals(secondPayload.encryptedPayload)).toBe(false);
   });
 
-  it.each<[string, keyof EncryptedPayload]>([
+  it.each<[string, Exclude<keyof EncryptedPayload, 'passphraseSalt'>]>([
     ['encrypted payload', 'encryptedPayload'],
     ['IV', 'iv'],
     ['auth tag', 'authTag'],

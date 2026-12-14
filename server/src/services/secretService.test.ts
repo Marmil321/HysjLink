@@ -31,6 +31,7 @@ const ENCRYPTED_PAYLOAD: EncryptedPayload = {
   encryptedPayload: Buffer.from('ciphertext'),
   iv: Buffer.alloc(12),
   authTag: Buffer.alloc(16),
+  passphraseSalt: null,
 };
 
 function hashWithSha256(value: string): Buffer {
