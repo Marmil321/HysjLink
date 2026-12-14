@@ -1,3 +1,4 @@
+import type { UUID } from 'node:crypto';
 import type {
   CreateSecretResponseDto,
   RevokeSecretRequestDto,
@@ -19,6 +20,10 @@ const HTTP_STATUS_BY_FAILED_VIEW: Record<FailedViewStatus, number> = {
   forbidden: 403,
   wrongPassphrase: 401,
 };
+
+function isUuid(value: string): value is UUID {
+  return UUID_PATTERN.test(value);
+}
 
 function readBearerToken(authorizationHeader: string | undefined): string | null {
   return authorizationHeader?.match(BEARER_TOKEN_PATTERN)?.[1] ?? null;
@@ -48,7 +53,7 @@ export function createSecretController(secretService: SecretService): SecretCont
     async checkSecretAvailability(req, res) {
       res.set('Cache-Control', 'no-store');
       const { id } = req.params;
-      if (!UUID_PATTERN.test(id)) {
+      if (!isUuid(id)) {
         res.sendStatus(404);
         return;
       }
@@ -68,7 +73,7 @@ export function createSecretController(secretService: SecretService): SecretCont
     async viewSecret(req, res) {
       res.set('Cache-Control', 'no-store');
       const { id } = req.params;
-      if (!UUID_PATTERN.test(id)) {
+      if (!isUuid(id)) {
         res.sendStatus(404);
         return;
       }
@@ -93,7 +98,7 @@ export function createSecretController(secretService: SecretService): SecretCont
     async getSecretStatus(req, res) {
       res.set('Cache-Control', 'no-store');
       const { id } = req.params;
-      if (!UUID_PATTERN.test(id)) {
+      if (!isUuid(id)) {
         res.sendStatus(404);
         return;
       }
@@ -121,7 +126,7 @@ export function createSecretController(secretService: SecretService): SecretCont
 
     async revokeSecret(req, res) {
       const { id } = req.params;
-      if (!UUID_PATTERN.test(id)) {
+      if (!isUuid(id)) {
         res.sendStatus(404);
         return;
       }

@@ -1,3 +1,4 @@
+import type { UUID } from 'node:crypto';
 import type { CreateSecretRequestDto } from '../../../shared/src/secretDto.js';
 import type { EncryptionService } from '../types/encryption.js';
 import type { PassphraseService } from '../types/passphrase.js';
@@ -28,18 +29,10 @@ interface SecretServiceDependencies {
   passphraseService: PassphraseService;
 }
 
-function countRemainingViews({ maxViews, viewCount }: Pick<Secret, 'maxViews' | 'viewCount'>) {
-  return maxViews - viewCount;
-}
+type ViewCounts = Pick<Secret, 'maxViews' | 'viewCount'>;
 
-async function tryDeleteSecret(secretRepository: SecretRepository, id: string): Promise<boolean> {
-  try {
-    await secretRepository.deleteSecret(id);
-    return true;
-  } catch (error) {
-    console.error('Secret deletion failed:', describeError(error));
-    return false;
-  }
+function countRemainingViews({ maxViews, viewCount }: ViewCounts): number {
+  return maxViews - viewCount;
 }
 
 export function createSecretService({
@@ -47,7 +40,15 @@ export function createSecretService({
   encryptionService,
   passphraseService,
 }: SecretServiceDependencies): SecretService {
-  async function findAvailability(id: string, requesterIp: string): Promise<SecretAvailability> {
+  async function deleteUsedUpSecret(id: UUID): Promise<void> {
+    try {
+      await secretRepository.deleteSecret(id);
+    } catch (error) {
+      console.error('Secret deletion failed:', describeError(error));
+    }
+  }
+
+  async function findAvailability(id: UUID, requesterIp: string): Promise<SecretAvailability> {
     const secret = await secretRepository.findAvailableSecretById(id);
     if (!secret) {
       return 'unavailable';
@@ -58,7 +59,7 @@ export function createSecretService({
     return 'available';
   }
 
-  async function findViewablePayload(id: string, requesterIp: string): Promise<PayloadLookup> {
+  async function findViewablePayload(id: UUID, requesterIp: string): Promise<PayloadLookup> {
     const availability = await findAvailability(id, requesterIp);
     if (availability !== 'available') {
       return { status: availability };
@@ -85,7 +86,7 @@ export function createSecretService({
     },
 
     async checkSecretAvailability(
-      id: string,
+      id: UUID,
       requesterIp: string,
     ): Promise<SecretAvailabilityResult> {
       const lookup = await findViewablePayload(id, requesterIp);
@@ -99,7 +100,7 @@ export function createSecretService({
     },
 
     async viewSecret(
-      id: string,
+      id: UUID,
       requesterIp: string,
       passphrase: string | null,
     ): Promise<ViewSecretResult> {
@@ -120,12 +121,12 @@ export function createSecretService({
 
       const remainingViews = countRemainingViews(consumedSecret);
       if (remainingViews === 0) {
-        await tryDeleteSecret(secretRepository, id);
+        await deleteUsedUpSecret(id);
       }
       return { status: 'viewed', content, remainingViews };
     },
 
-    async getSecretStatus(id: string, revokeKey: string): Promise<SecretStatus | null> {
+    async getSecretStatus(id: UUID, revokeKey: string): Promise<SecretStatus | null> {
       const secret = await secretRepository.findAvailableSecretByRevokeKeyHash(
         id,
         hashRevokeKey(revokeKey),
@@ -142,7 +143,7 @@ export function createSecretService({
       };
     },
 
-    revokeSecret(id: string, revokeKey: string): Promise<boolean> {
+    revokeSecret(id: UUID, revokeKey: string): Promise<boolean> {
       return secretRepository.revokeSecret(id, hashRevokeKey(revokeKey));
     },
 
