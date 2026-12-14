@@ -38,12 +38,13 @@ function isValidContent(value: unknown): boolean {
   );
 }
 
+export function isPassphraseWithinMaxLength(value: unknown): value is string | null {
+  return value === null || (typeof value === 'string' && value.length <= MAX_PASSPHRASE_LENGTH);
+}
+
 function isValidPassphrase(value: unknown): boolean {
   return (
-    value === null ||
-    (typeof value === 'string' &&
-      value.length >= MIN_PASSPHRASE_LENGTH &&
-      value.length <= MAX_PASSPHRASE_LENGTH)
+    isPassphraseWithinMaxLength(value) && (value === null || value.length >= MIN_PASSPHRASE_LENGTH)
   );
 }
 

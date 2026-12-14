@@ -75,8 +75,8 @@ function createFakeSecretRepository() {
 
 function createFakeEncryptionService() {
   return {
-    encrypt: vi.fn<EncryptionService['encrypt']>(() => ENCRYPTED_PAYLOAD),
-    decrypt: vi.fn<EncryptionService['decrypt']>(() => PLAINTEXT),
+    encrypt: vi.fn<EncryptionService['encrypt']>(async () => ENCRYPTED_PAYLOAD),
+    decrypt: vi.fn<EncryptionService['decrypt']>(async () => PLAINTEXT),
   } satisfies EncryptionService;
 }
 
@@ -265,9 +265,9 @@ describe('secretService', () => {
     ])('returns wrongPassphrase without using a view for %s', async (_label, passphrase) => {
       secretRepository.findAvailableSecretById.mockResolvedValue(buildSecret());
       secretRepository.findPayloadBySecretId.mockResolvedValue(PROTECTED_PAYLOAD);
-      encryptionService.decrypt.mockImplementation(() => {
-        throw new Error('Unsupported state or unable to authenticate data');
-      });
+      encryptionService.decrypt.mockRejectedValue(
+        new Error('Unsupported state or unable to authenticate data'),
+      );
 
       const result = await secretService.viewSecret(SECRET_ID, OTHER_IP, passphrase);
 

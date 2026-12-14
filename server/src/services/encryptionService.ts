@@ -14,12 +14,12 @@ export function createEncryptionService(key: Buffer): EncryptionService {
   }
 
   return {
-    encrypt(plaintext: string, passphrase: string | null = null): EncryptedPayload {
+    async encrypt(plaintext: string, passphrase: string | null = null): Promise<EncryptedPayload> {
       const passphraseSalt = passphrase === null ? null : generatePassphraseSalt();
       const iv = randomBytes(IV_LENGTH_BYTES);
       const cipher = createCipheriv(
         CIPHER_ALGORITHM,
-        resolveEncryptionKey(key, passphraseSalt, passphrase),
+        await resolveEncryptionKey(key, passphraseSalt, passphrase),
         iv,
         { authTagLength: AUTH_TAG_LENGTH_BYTES },
       );
@@ -27,13 +27,13 @@ export function createEncryptionService(key: Buffer): EncryptionService {
       return { encryptedPayload, iv, authTag: cipher.getAuthTag(), passphraseSalt };
     },
 
-    decrypt(
+    async decrypt(
       { encryptedPayload, iv, authTag, passphraseSalt }: EncryptedPayload,
       passphrase: string | null = null,
-    ): string {
+    ): Promise<string> {
       const decipher = createDecipheriv(
         CIPHER_ALGORITHM,
-        resolveEncryptionKey(key, passphraseSalt, passphrase),
+        await resolveEncryptionKey(key, passphraseSalt, passphrase),
         iv,
         { authTagLength: AUTH_TAG_LENGTH_BYTES },
       );

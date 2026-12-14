@@ -19,36 +19,36 @@ function flipFirstByte(buffer: Buffer): Buffer {
 }
 
 describe('encryptionService', () => {
-  it('decrypts back to the original text', () => {
+  it('decrypts back to the original text', async () => {
     const encryptionService = createEncryptionService(createKey());
 
-    const payload = encryptionService.encrypt(PLAINTEXT);
+    const payload = await encryptionService.encrypt(PLAINTEXT);
 
-    expect(encryptionService.decrypt(payload)).toBe(PLAINTEXT);
+    expect(await encryptionService.decrypt(payload)).toBe(PLAINTEXT);
   });
 
-  it('never stores the plaintext in the encrypted payload', () => {
+  it('never stores the plaintext in the encrypted payload', async () => {
     const encryptionService = createEncryptionService(createKey());
 
-    const { encryptedPayload } = encryptionService.encrypt(PLAINTEXT);
+    const { encryptedPayload } = await encryptionService.encrypt(PLAINTEXT);
 
     expect(encryptedPayload.includes(Buffer.from(PLAINTEXT, 'utf8'))).toBe(false);
   });
 
-  it('produces an IV and auth tag of the expected length', () => {
+  it('produces an IV and auth tag of the expected length', async () => {
     const encryptionService = createEncryptionService(createKey());
 
-    const { iv, authTag } = encryptionService.encrypt(PLAINTEXT);
+    const { iv, authTag } = await encryptionService.encrypt(PLAINTEXT);
 
     expect(iv).toHaveLength(IV_LENGTH_BYTES);
     expect(authTag).toHaveLength(AUTH_TAG_LENGTH_BYTES);
   });
 
-  it('uses a new IV each time, so the same text encrypts differently', () => {
+  it('uses a new IV each time, so the same text encrypts differently', async () => {
     const encryptionService = createEncryptionService(createKey());
 
-    const firstPayload = encryptionService.encrypt(PLAINTEXT);
-    const secondPayload = encryptionService.encrypt(PLAINTEXT);
+    const firstPayload = await encryptionService.encrypt(PLAINTEXT);
+    const secondPayload = await encryptionService.encrypt(PLAINTEXT);
 
     expect(firstPayload.iv.equals(secondPayload.iv)).toBe(false);
     expect(firstPayload.encryptedPayload.equals(secondPayload.encryptedPayload)).toBe(false);
@@ -58,19 +58,19 @@ describe('encryptionService', () => {
     ['encrypted payload', 'encryptedPayload'],
     ['IV', 'iv'],
     ['auth tag', 'authTag'],
-  ])('rejects a payload whose %s was tampered with', (_label, field) => {
+  ])('rejects a payload whose %s was tampered with', async (_label, field) => {
     const encryptionService = createEncryptionService(createKey());
-    const payload = encryptionService.encrypt(PLAINTEXT);
+    const payload = await encryptionService.encrypt(PLAINTEXT);
 
     const tamperedPayload = { ...payload, [field]: flipFirstByte(payload[field]) };
 
-    expect(() => encryptionService.decrypt(tamperedPayload)).toThrow();
+    await expect(encryptionService.decrypt(tamperedPayload)).rejects.toThrow();
   });
 
-  it('rejects decryption with a different key', () => {
-    const payload = createEncryptionService(createKey()).encrypt(PLAINTEXT);
+  it('rejects decryption with a different key', async () => {
+    const payload = await createEncryptionService(createKey()).encrypt(PLAINTEXT);
 
-    expect(() => createEncryptionService(createKey()).decrypt(payload)).toThrow();
+    await expect(createEncryptionService(createKey()).decrypt(payload)).rejects.toThrow();
   });
 
   it.each([KEY_LENGTH_BYTES - 1, KEY_LENGTH_BYTES + 1])(

@@ -80,7 +80,7 @@ export function createSecretService({
         expiresInMinutes,
         allowedIp,
         revokeKeyHash: hashRevokeKey(revokeKey),
-        ...encryptionService.encrypt(content, passphrase),
+        ...(await encryptionService.encrypt(content, passphrase)),
       });
       return { id, maxViews, expiresAt, revokeKey };
     },
@@ -109,7 +109,7 @@ export function createSecretService({
         return lookup;
       }
 
-      const content = passphraseService.decryptWithPassphrase(lookup.payload, passphrase);
+      const content = await passphraseService.decryptWithPassphrase(lookup.payload, passphrase);
       if (content === null) {
         return WRONG_PASSPHRASE_RESULT;
       }

@@ -12,6 +12,7 @@ import type {
   ViewSecretRequestDto,
   ViewSecretResponseDto,
 } from '../../../shared/src/secretDto.js';
+import { MAX_PASSPHRASE_LENGTH } from '../../../shared/src/secretValidation.js';
 import { createApp } from '../app.js';
 import { loadServerConfig } from '../config/serverConfig.js';
 import { createSecretController } from '../controllers/secretController.js';
@@ -301,11 +302,14 @@ describe('secret routes', () => {
       expect(body).toEqual({ content: PLAINTEXT, remainingViews: 1 });
     });
 
-    it('returns 400 when the passphrase is not text', async () => {
+    it.each([
+      ['not text', 42],
+      ['too long', 'x'.repeat(MAX_PASSPHRASE_LENGTH + 1)],
+    ])('returns 400 when the passphrase is %s', async (_label, passphrase) => {
       const response = await fetch(`${baseUrl}/${UNKNOWN_SECRET_ID}/views`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ passphrase: 42 }),
+        body: JSON.stringify({ passphrase }),
       });
 
       expect(response.status).toBe(400);

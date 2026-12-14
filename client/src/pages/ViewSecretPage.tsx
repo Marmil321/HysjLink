@@ -10,7 +10,6 @@ import { checkSecretAvailability, viewSecret } from '../utils/secretApi';
 import { NotFoundPage } from './NotFoundPage';
 import styles from './ViewSecretPage.module.css';
 
-const EMPTY_PASSPHRASE_ERROR = 'Enter the passphrase';
 const WRONG_PASSPHRASE_ERROR = 'That didn’t match. Check the passphrase and try again.';
 
 export function ViewSecretPage() {
@@ -68,14 +67,6 @@ export function ViewSecretPage() {
     }
   }
 
-  async function handlePassphraseSubmit(passphrase: string) {
-    if (!passphrase) {
-      setPassphraseError(EMPTY_PASSPHRASE_ERROR);
-      return;
-    }
-    await openSecret(passphrase);
-  }
-
   if (isNotFound) {
     return <NotFoundPage />;
   }
@@ -91,7 +82,7 @@ export function ViewSecretPage() {
           isOpening={isOpening}
           passphraseError={passphraseError}
           failureMessage={failureMessage}
-          onSubmit={handlePassphraseSubmit}
+          onSubmit={openSecret}
         />
       </PageLayout>
     );

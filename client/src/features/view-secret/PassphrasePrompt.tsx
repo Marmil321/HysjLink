@@ -4,6 +4,8 @@ import { ErrorField } from '../../components/ErrorField';
 import { InputField } from '../../components/InputField';
 import styles from './PassphrasePrompt.module.css';
 
+const EMPTY_PASSPHRASE_ERROR = 'Enter the passphrase';
+
 type PassphrasePromptProps = {
   isOpening: boolean;
   passphraseError: string;
@@ -19,6 +21,7 @@ export function PassphrasePrompt({
 }: PassphrasePromptProps) {
   const passphraseInputRef = useRef<HTMLInputElement>(null);
   const [passphrase, setPassphrase] = useState('');
+  const [emptyPassphraseError, setEmptyPassphraseError] = useState('');
 
   useEffect(() => {
     if (passphraseError) {
@@ -28,6 +31,12 @@ export function PassphrasePrompt({
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (!passphrase) {
+      setEmptyPassphraseError(EMPTY_PASSPHRASE_ERROR);
+      passphraseInputRef.current?.focus();
+      return;
+    }
+    setEmptyPassphraseError('');
     onSubmit(passphrase);
   }
 
@@ -44,7 +53,7 @@ export function PassphrasePrompt({
       <InputField
         ref={passphraseInputRef}
         label="Passphrase"
-        error={passphraseError}
+        error={emptyPassphraseError || passphraseError}
         type="password"
         spellCheck={false}
         autoComplete="off"

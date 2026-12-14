@@ -6,15 +6,16 @@ import type {
   ViewSecretRequestDto,
   ViewSecretResponseDto,
 } from '../../../shared/src/secretDto.js';
+import { isPassphraseWithinMaxLength } from '../../../shared/src/secretValidation.js';
 import type { SecretController, SecretService, ViewSecretResult } from '../types/secret.js';
 import { isUuid } from '../utils/uuid.js';
 import { validateCreateSecretBody } from '../validators/secretValidator.js';
 
 const BEARER_TOKEN_PATTERN = /^Bearer (\S+)$/;
 
-type FailedViewStatus = Exclude<ViewSecretResult['status'], 'viewed'>;
+type DeniedStatus = Exclude<ViewSecretResult['status'], 'viewed'>;
 
-const HTTP_STATUS_BY_FAILED_VIEW: Record<FailedViewStatus, number> = {
+const HTTP_STATUS_BY_DENIED_STATUS: Record<DeniedStatus, number> = {
   unavailable: 404,
   forbidden: 403,
   wrongPassphrase: 401,
@@ -55,7 +56,7 @@ export function createSecretController(secretService: SecretService): SecretCont
 
       const availability = await secretService.checkSecretAvailability(id, req.ip ?? '');
       if (availability.status !== 'available') {
-        res.sendStatus(HTTP_STATUS_BY_FAILED_VIEW[availability.status]);
+        res.sendStatus(HTTP_STATUS_BY_DENIED_STATUS[availability.status]);
         return;
       }
 
@@ -74,14 +75,14 @@ export function createSecretController(secretService: SecretService): SecretCont
       }
 
       const { passphrase = null }: Partial<ViewSecretRequestDto> = req.body ?? {};
-      if (passphrase !== null && typeof passphrase !== 'string') {
+      if (!isPassphraseWithinMaxLength(passphrase)) {
         res.sendStatus(400);
         return;
       }
 
       const result = await secretService.viewSecret(id, req.ip ?? '', passphrase);
       if (result.status !== 'viewed') {
-        res.sendStatus(HTTP_STATUS_BY_FAILED_VIEW[result.status]);
+        res.sendStatus(HTTP_STATUS_BY_DENIED_STATUS[result.status]);
         return;
       }
 

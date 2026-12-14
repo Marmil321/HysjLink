@@ -10,12 +10,15 @@ export function createPassphraseService(encryptionService: EncryptionService): P
   return {
     hasPassphrase,
 
-    decryptWithPassphrase(payload: EncryptedPayload, passphrase: string | null): string | null {
+    async decryptWithPassphrase(
+      payload: EncryptedPayload,
+      passphrase: string | null,
+    ): Promise<string | null> {
       if (!hasPassphrase(payload)) {
         return encryptionService.decrypt(payload);
       }
       try {
-        return encryptionService.decrypt(payload, passphrase);
+        return await encryptionService.decrypt(payload, passphrase);
       } catch {
         return null;
       }

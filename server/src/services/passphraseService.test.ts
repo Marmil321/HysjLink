@@ -20,55 +20,57 @@ describe('passphraseService', () => {
   });
 
   describe('hasPassphrase', () => {
-    it('is false for a payload encrypted without a passphrase', () => {
-      const payload = encryptionService.encrypt(PLAINTEXT);
+    it('is false for a payload encrypted without a passphrase', async () => {
+      const payload = await encryptionService.encrypt(PLAINTEXT);
 
       expect(passphraseService.hasPassphrase(payload)).toBe(false);
     });
 
-    it('is true for a payload encrypted with a passphrase', () => {
-      const payload = encryptionService.encrypt(PLAINTEXT, PASSPHRASE);
+    it('is true for a payload encrypted with a passphrase', async () => {
+      const payload = await encryptionService.encrypt(PLAINTEXT, PASSPHRASE);
 
       expect(passphraseService.hasPassphrase(payload)).toBe(true);
     });
   });
 
   describe('decryptWithPassphrase', () => {
-    it('decrypts a payload without a passphrase', () => {
-      const payload = encryptionService.encrypt(PLAINTEXT);
+    it('decrypts a payload without a passphrase', async () => {
+      const payload = await encryptionService.encrypt(PLAINTEXT);
 
-      expect(passphraseService.decryptWithPassphrase(payload, null)).toBe(PLAINTEXT);
+      expect(await passphraseService.decryptWithPassphrase(payload, null)).toBe(PLAINTEXT);
     });
 
-    it('ignores a passphrase given for a payload that has none', () => {
-      const payload = encryptionService.encrypt(PLAINTEXT);
+    it('ignores a passphrase given for a payload that has none', async () => {
+      const payload = await encryptionService.encrypt(PLAINTEXT);
 
-      expect(passphraseService.decryptWithPassphrase(payload, PASSPHRASE)).toBe(PLAINTEXT);
+      expect(await passphraseService.decryptWithPassphrase(payload, PASSPHRASE)).toBe(PLAINTEXT);
     });
 
-    it('decrypts a protected payload with the correct passphrase', () => {
-      const payload = encryptionService.encrypt(PLAINTEXT, PASSPHRASE);
+    it('decrypts a protected payload with the correct passphrase', async () => {
+      const payload = await encryptionService.encrypt(PLAINTEXT, PASSPHRASE);
 
-      expect(passphraseService.decryptWithPassphrase(payload, PASSPHRASE)).toBe(PLAINTEXT);
+      expect(await passphraseService.decryptWithPassphrase(payload, PASSPHRASE)).toBe(PLAINTEXT);
     });
 
-    it('returns null for a protected payload with the wrong passphrase', () => {
-      const payload = encryptionService.encrypt(PLAINTEXT, PASSPHRASE);
+    it('returns null for a protected payload with the wrong passphrase', async () => {
+      const payload = await encryptionService.encrypt(PLAINTEXT, PASSPHRASE);
 
-      expect(passphraseService.decryptWithPassphrase(payload, WRONG_PASSPHRASE)).toBeNull();
+      expect(await passphraseService.decryptWithPassphrase(payload, WRONG_PASSPHRASE)).toBeNull();
     });
 
-    it('returns null for a protected payload when no passphrase is given', () => {
-      const payload = encryptionService.encrypt(PLAINTEXT, PASSPHRASE);
+    it('returns null for a protected payload when no passphrase is given', async () => {
+      const payload = await encryptionService.encrypt(PLAINTEXT, PASSPHRASE);
 
-      expect(passphraseService.decryptWithPassphrase(payload, null)).toBeNull();
+      expect(await passphraseService.decryptWithPassphrase(payload, null)).toBeNull();
     });
 
-    it('still throws when a payload without a passphrase fails to decrypt', () => {
-      const payload = encryptionService.encrypt(PLAINTEXT);
+    it('still throws when a payload without a passphrase fails to decrypt', async () => {
+      const payload = await encryptionService.encrypt(PLAINTEXT);
       const tamperedPayload = { ...payload, authTag: Buffer.alloc(payload.authTag.length) };
 
-      expect(() => passphraseService.decryptWithPassphrase(tamperedPayload, null)).toThrow();
+      await expect(
+        passphraseService.decryptWithPassphrase(tamperedPayload, null),
+      ).rejects.toThrow();
     });
   });
 });
