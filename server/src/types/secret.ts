@@ -65,8 +65,8 @@ export interface SecretService {
 
 export interface SecretController {
   createSecret: RequestHandler;
-  checkSecretAvailability: RequestHandler<{ id: string }>;
-  viewSecret: RequestHandler<{ id: string }>;
-  getSecretStatus: RequestHandler<{ id: string }>;
-  revokeSecret: RequestHandler<{ id: string }>;
+  checkSecretAvailability: RequestHandler<{ id: UUID }>;
+  viewSecret: RequestHandler<{ id: UUID }>;
+  getSecretStatus: RequestHandler<{ id: UUID }>;
+  revokeSecret: RequestHandler<{ id: UUID }>;
 }

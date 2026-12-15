@@ -1,3 +1,4 @@
+import type { Request } from 'express';
 import type {
   CreateSecretResponseDto,
   RevokeSecretRequestDto,
@@ -8,7 +9,6 @@ import type {
 } from '../../../shared/src/secretDto.js';
 import { isPassphraseWithinMaxLength } from '../../../shared/src/secretValidation.js';
 import type { SecretController, SecretService, ViewSecretResult } from '../types/secret.js';
-import { isUuid } from '../utils/uuid.js';
 import { validateCreateSecretBody } from '../validators/secretValidator.js';
 
 const BEARER_TOKEN_PATTERN = /^Bearer (\S+)$/;
@@ -23,6 +23,10 @@ const HTTP_STATUS_BY_DENIED_STATUS: Record<DeniedStatus, number> = {
 
 function readBearerToken(authorizationHeader: string | undefined): string | null {
   return authorizationHeader?.match(BEARER_TOKEN_PATTERN)?.[1] ?? null;
+}
+
+function readRequesterIp({ ip }: Pick<Request, 'ip'>): string {
+  return ip ?? '';
 }
 
 export function createSecretController(secretService: SecretService): SecretController {
@@ -47,14 +51,8 @@ export function createSecretController(secretService: SecretService): SecretCont
     },
 
     async checkSecretAvailability(req, res) {
-      res.set('Cache-Control', 'no-store');
       const { id } = req.params;
-      if (!isUuid(id)) {
-        res.sendStatus(404);
-        return;
-      }
-
-      const availability = await secretService.checkSecretAvailability(id, req.ip ?? '');
+      const availability = await secretService.checkSecretAvailability(id, readRequesterIp(req));
       if (availability.status !== 'available') {
         res.sendStatus(HTTP_STATUS_BY_DENIED_STATUS[availability.status]);
         return;
@@ -67,20 +65,14 @@ export function createSecretController(secretService: SecretService): SecretCont
     },
 
     async viewSecret(req, res) {
-      res.set('Cache-Control', 'no-store');
       const { id } = req.params;
-      if (!isUuid(id)) {
-        res.sendStatus(404);
-        return;
-      }
-
       const { passphrase = null }: Partial<ViewSecretRequestDto> = req.body ?? {};
       if (!isPassphraseWithinMaxLength(passphrase)) {
         res.sendStatus(400);
         return;
       }
 
-      const result = await secretService.viewSecret(id, req.ip ?? '', passphrase);
+      const result = await secretService.viewSecret(id, readRequesterIp(req), passphrase);
       if (result.status !== 'viewed') {
         res.sendStatus(HTTP_STATUS_BY_DENIED_STATUS[result.status]);
         return;
@@ -92,12 +84,7 @@ export function createSecretController(secretService: SecretService): SecretCont
     },
 
     async getSecretStatus(req, res) {
-      res.set('Cache-Control', 'no-store');
       const { id } = req.params;
-      if (!isUuid(id)) {
-        res.sendStatus(404);
-        return;
-      }
       const revokeKey = readBearerToken(req.get('Authorization'));
       if (!revokeKey) {
         res.sendStatus(401);
@@ -122,10 +109,6 @@ export function createSecretController(secretService: SecretService): SecretCont
 
     async revokeSecret(req, res) {
       const { id } = req.params;
-      if (!isUuid(id)) {
-        res.sendStatus(404);
-        return;
-      }
       const { revokeKey }: Partial<RevokeSecretRequestDto> = req.body ?? {};
       if (typeof revokeKey !== 'string') {
         res.sendStatus(400);
