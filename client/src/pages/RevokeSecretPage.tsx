@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useLocation, useParams } from 'react-router';
 import type { SecretStatusResponseDto } from '../../../shared/src/secretDto';
 import { Button } from '../components/Button';
@@ -6,39 +6,51 @@ import { Card } from '../components/Card';
 import { ErrorField } from '../components/ErrorField';
 import { PageLayout } from '../components/PageLayout';
 import { SecretStatusCard } from '../features/revoke-secret/SecretStatusCard';
-import { getSecretStatus, revokeSecret } from '../utils/secretApi';
+import { useSecretRequest } from '../hooks/useSecretRequest';
+import { getSecretStatus, revokeSecret, type SecretStatusResult } from '../utils/secretApi';
 import { NotFoundPage } from './NotFoundPage';
 import styles from './RevokeSecretPage.module.css';
+
+type ReadyState = {
+  status: 'ready';
+  secretStatus: SecretStatusResponseDto;
+  isRevoking: boolean;
+  failureMessage: string;
+};
+
+type RevokePageState =
+  | { status: 'loading' }
+  | { status: 'loadFailed'; message: string }
+  | ReadyState
+  | { status: 'revoked' }
+  | { status: 'notFound' };
+
+function createReadyState(secretStatus: SecretStatusResponseDto): ReadyState {
+  return { status: 'ready', secretStatus, isRevoking: false, failureMessage: '' };
+}
+
+function createLoadedState(result: SecretStatusResult): RevokePageState {
+  if (result.status === 'found') {
+    return createReadyState(result.secretStatus);
+  }
+  if (result.status === 'failed') {
+    return { status: 'loadFailed', message: result.message };
+  }
+  return result;
+}
 
 export function RevokeSecretPage() {
   const { id = '' } = useParams();
   const revokeKey = useLocation().hash.slice(1);
   const headingRef = useRef<HTMLHeadingElement>(null);
-  const [secretStatus, setSecretStatus] = useState<SecretStatusResponseDto | null>(null);
-  const [statusFailureMessage, setStatusFailureMessage] = useState('');
-  const [isRevoked, setIsRevoked] = useState(false);
-  const [failureMessage, setFailureMessage] = useState('');
-  const [isRevoking, setIsRevoking] = useState(false);
-  const [isNotFound, setIsNotFound] = useState(false);
+  const [pageState, setPageState] = useState<RevokePageState>({ status: 'loading' });
+  const isRevoked = pageState.status === 'revoked';
 
-  useEffect(() => {
-    let isCurrent = true;
-    void getSecretStatus(id, revokeKey).then((result) => {
-      if (!isCurrent) {
-        return;
-      }
-      if (result.status === 'found') {
-        setSecretStatus(result.secretStatus);
-      } else if (result.status === 'notFound') {
-        setIsNotFound(true);
-      } else {
-        setStatusFailureMessage(result.message);
-      }
-    });
-    return () => {
-      isCurrent = false;
-    };
-  }, [id, revokeKey]);
+  const loadPageState = useCallback(
+    () => getSecretStatus(id, revokeKey).then(createLoadedState),
+    [id, revokeKey],
+  );
+  useSecretRequest(loadPageState, setPageState);
 
   useEffect(() => {
     if (isRevoked) {
@@ -46,22 +58,19 @@ export function RevokeSecretPage() {
     }
   }, [isRevoked]);
 
-  async function handleRevoke() {
-    setFailureMessage('');
-    setIsRevoking(true);
+  async function handleRevoke(secretStatus: SecretStatusResponseDto) {
+    const readyState = createReadyState(secretStatus);
+    setPageState({ ...readyState, isRevoking: true });
     const result = await revokeSecret(id, revokeKey);
-    setIsRevoking(false);
 
-    if (result.status === 'revoked') {
-      setIsRevoked(true);
-    } else if (result.status === 'notFound') {
-      setIsNotFound(true);
+    if (result.status === 'failed') {
+      setPageState({ ...readyState, failureMessage: result.message });
     } else {
-      setFailureMessage(result.message);
+      setPageState(result);
     }
   }
 
-  if (isNotFound) {
+  if (pageState.status === 'notFound') {
     return <NotFoundPage />;
   }
 
@@ -75,12 +84,12 @@ export function RevokeSecretPage() {
           <span aria-hidden="true">✓</span> Deleted. That link won’t open anymore.
         </p>
       )}
-      {!isRevoked && statusFailureMessage && (
-        <ErrorField role="alert">{statusFailureMessage}</ErrorField>
+      {pageState.status === 'loadFailed' && (
+        <ErrorField role="alert">{pageState.message}</ErrorField>
       )}
-      {!isRevoked && secretStatus && (
+      {pageState.status === 'ready' && (
         <>
-          <SecretStatusCard secretStatus={secretStatus} />
+          <SecretStatusCard secretStatus={pageState.secretStatus} />
           <Card heading="Delete this secret now?" variant="danger">
             <p className={styles.warning}>
               The link will stop working right away. This can’t be undone.
@@ -88,12 +97,14 @@ export function RevokeSecretPage() {
             <Button
               variant="danger"
               className={styles.revokeButton}
-              disabled={isRevoking}
-              onClick={handleRevoke}
+              disabled={pageState.isRevoking}
+              onClick={() => handleRevoke(pageState.secretStatus)}
             >
-              {isRevoking ? 'Deleting…' : 'Yes, delete it'}
+              {pageState.isRevoking ? 'Deleting…' : 'Yes, delete it'}
             </Button>
-            {failureMessage && <ErrorField role="alert">{failureMessage}</ErrorField>}
+            {pageState.failureMessage && (
+              <ErrorField role="alert">{pageState.failureMessage}</ErrorField>
+            )}
           </Card>
         </>
       )}
